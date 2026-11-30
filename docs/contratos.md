@@ -249,7 +249,7 @@ O worker manda em `POST /interno/eventos` de Notificações:
 1. Numa transação, pega até 50 eventos com `status = 'pendente' AND disponivel_em <= now()`, ordenados por `disponivel_em`, com `FOR UPDATE SKIP LOCKED`. Várias cópias do worker podem rodar juntas sem pegar o mesmo evento.
 2. Entrega cada um em `POST /interno/eventos`.
 3. Deu certo: `status = 'processado'`, `processado_em = now()`.
-4. Falhou: `tentativas + 1`, `ultimo_erro`, e `disponivel_em = now() + 2^tentativas segundos` (1 s, 2 s, 4 s... cerca de 17 minutos até a 10ª). Na 10ª falha, `status = 'erro'`.
+4. Falhou: `tentativas + 1`, `ultimo_erro`, e `disponivel_em = now() + 2^tentativas segundos` (1 s, 2 s, 4 s..., no máximo 60 s). Notificações fora do ar (erro de rede, timeout ou 5xx) nunca tira o evento de `pendente`: ele espera Notificações voltar, sem prazo. Só evento **recusado** (4xx) vira `status = 'erro'`, na 10ª falha.
 5. Sem eventos disponíveis, espera um pouco antes da próxima rodada.
 
 Para testar o worker sem o Pix pronto, dá para inserir eventos falsos direto no banco:
