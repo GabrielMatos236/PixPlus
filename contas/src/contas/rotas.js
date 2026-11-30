@@ -16,7 +16,7 @@ import {
   buscarContaPorId,
   buscarContaPorUsuario,
   buscarContaInterna,
-  criarLancamento,
+  depositar,
   calcularSaldo,
   listarExtrato,
   verificacao,
@@ -109,7 +109,9 @@ rotasContas.post('/contas/:id/depositos', async (req, res) => {
   const conta = await contaDoUsuario(req)
   recusarEncerrada(conta)
 
-  const lancamento = await criarLancamento(conta.id, 'credito', valor)
+  // A conferência de conta encerrada se repete dentro de depositar(), com a conta
+  // travada. A daqui só poupa abrir uma transação à toa.
+  const lancamento = await depositar(conta.id, valor)
   res.status(201).json(lancamento)
 })
 
@@ -145,12 +147,8 @@ rotasContas.patch('/contas/:id', async (req, res) => {
 rotasContas.delete('/contas/:id', async (req, res) => {
   const conta = await contaDoUsuario(req)
   recusarEncerrada(conta)
-  const saldo = await calcularSaldo(conta.id)
 
-  if (saldo !== 0) {
-    throw new ErroHttp(422, 'conta só pode ser encerrada com saldo zero')
-  }
-
+  // Saldo conferido dentro da transação, com a conta travada (repositorio.js).
   const encerrada = await encerrarConta(conta.id)
   res.json(encerrada)
 })

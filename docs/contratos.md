@@ -126,14 +126,9 @@ Toda resposta com uma conta traz `encerrada_em`: `null` enquanto a conta está a
 ### DELETE /contas/{id}
 - Autenticação: sim
 - Encerra a conta. Nada é apagado: a conta ganha `encerrada_em` e os lançamentos continuam no extrato. Depois disso ela não aparece mais em `GET /contas/minha`, não recebe Pix (a chave deixa de ser encontrada) e o usuário pode abrir outra conta
-- Só encerra com saldo zero
+- Só encerra com saldo zero. O saldo é conferido com a conta travada (`FOR UPDATE`): depósito ou Pix que chega durante o encerramento ou entra antes (e aí o encerramento responde 422) ou é recusado depois (`conta encerrada`)
 - Resposta 200: `{ "id": "uuid", "usuario_id": "uuid", "chave_pix": "string", "criada_em": "data ISO", "encerrada_em": "data ISO" }`
 - Erros: 401, 403, 404, 422 (`conta só pode ser encerrada com saldo zero` ou `conta encerrada`, se ela já estava encerrada)
-### GET /contas/{id}/extrato?pagina=1&limite=20
-- Autenticação: sim
-- `pagina` a partir de 1 (padrão 1); `limite` de 1 a 100 (padrão 20)
-- Resposta 200: `{ "lancamentos": [{ "id", "tipo", "valor", "transferencia_id", "criado_em" }], "total": 0, "pagina": 1, "limite": 20, "paginas": 0 }`, do mais novo para o mais antigo
-- Erros: 400, 401, 403, 404
 
 ### GET /interno/contas?chave=... ou ?usuario_id=...
 - Só entre serviços (usada por Transferências)
@@ -148,9 +143,9 @@ Toda resposta com uma conta traz `encerrada_em`: `null` enquanto a conta está a
   - `conta_destino` diferente de `conta_origem`
 - Grava o débito na origem e o crédito no destino, os dois com o `transferencia_id`, numa transação só: ou entram os dois, ou nenhum
 - Resposta 201: `{ "transferencia_id": "uuid", "saldo_origem": 7500 }` (saldo da origem depois do débito)
-- Erros: 400 (dados inválidos), 404 (`conta de origem não encontrada` ou `conta de destino não encontrada`), 422 (`saldo insuficiente`; nada é gravado)
+- Erros: 400 (dados inválidos), 404 (`conta de origem não encontrada` ou `conta de destino não encontrada`), 422 (`saldo insuficiente`, `conta de origem encerrada` ou `conta de destino encerrada`; nada é gravado). A conferência de conta encerrada vem depois da de repetição: repetir um `transferencia_id` já lançado continua devolvendo o resultado original
 - **Concorrência (etapa 3):** a conta de origem fica travada com `SELECT ... FOR NO KEY UPDATE` até o fim da transação, e o saldo só é conferido depois do lock. Dois Pix simultâneos saindo da mesma conta passam um de cada vez, e a conta nunca fica negativa. A trava é só na origem e não usa `FOR UPDATE`, porque esse lock conflita com o da FK de `lancamento` na conta de destino e o Pix cruzado (A→B e B→A ao mesmo tempo) daria deadlock. A versão sem lock está guardada na tag `v0-ingenua`
-- **Idempotência (etapa 3):** há uma constraint UNIQUE em `(transferencia_id, tipo)` na tabela `lancamento`. Antes de inserir, a função confere se já existem lançamentos com aquele `transferencia_id`; se já existir, devolve o saldo atual da origem sem lançar de novo. Repetir a chamada com o mesmo `transferencia_id` é seguro e devolve o mesmo formato de resposta)
+- **Idempotência (etapa 3):** há uma constraint UNIQUE em `(transferencia_id, tipo)` na tabela `lancamento`. Antes de inserir, a função confere se já existem lançamentos com aquele `transferencia_id`; se já existir, devolve o saldo atual da origem sem lançar de novo. Repetir a chamada com o mesmo `transferencia_id` é seguro e devolve o mesmo formato de resposta
 
 ### GET /interno/verificacao
 - Só entre serviços (usada pelos testes de carga)
