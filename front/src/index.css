@@ -469,3 +469,14 @@ button[type='submit']:hover { background: var(--zync-ouro-claro); }
 .tela-pix .espaco { min-height: 8px; }
 .tela-pix .pilula-saldo { margin-top: 12px; }
 .pilula-saldo strong { line-height: 1.25; }
+
+/* ═════════ Confirmar e-mail ═════════ */
+.selo-ok.envelope { margin-top: 48px; }
+.email-confirmar { color: var(--zync-texto); word-break: break-all; }
+.esperando {
+  margin: 28px auto 0; display: flex; align-items: center; gap: 10px;
+  font-size: 14px; color: var(--zync-texto-secundario);
+}
+.bolinha-pulsando { width: 10px; height: 10px; border-radius: 50%; background: var(--zync-ouro); animation: zyncAura 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bolinha-pulsando { animation: none; } }
+

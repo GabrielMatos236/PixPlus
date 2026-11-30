@@ -36,16 +36,6 @@ export function quando(iso) {
 // "novembro de 2026"
 export const mesAno = (iso) => new Date(iso).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
 
-export function paraCentavos(texto) {
-  let t = texto.trim()
-  // "1.000,50" e "1.000" usam ponto de milhar; "50.5" continua sendo decimal
-  if (t.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
-  const m = t.match(/^(\d+)(?:[.,](\d{1,2}))?$/)
-  if (!m) return null
-  const centavos = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'))
-  return centavos > 0 && centavos <= 100000000 ? centavos : null
-}
-
 // ─── Lançamentos do extrato ───────────────────────────────────
 
 // O extrato traz tipo, transferencia_id e contraparte (a chave da outra conta)

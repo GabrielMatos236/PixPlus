@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'firebase/auth'
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth'
 import { auth } from '../firebase'
 import { entrarNoZync, mensagemFirebase } from '../entrada'
 import { LogoIcone, NomeZync } from '../componentes/Logo'
@@ -20,11 +20,8 @@ export default function Login() {
     setOcupado(true)
     try {
       const credencial = await signInWithEmailAndPassword(auth, email, senha)
-      if (!credencial.user.emailVerified) {
-        await signOut(auth)
-        setErro('Confirme seu e-mail antes de entrar. Enviamos um link quando você criou a conta.')
-        return
-      }
+      // E-mail ainda não confirmado: vai pra tela que espera a confirmação e entra sozinha
+      if (!credencial.user.emailVerified) return navegar('/confirmar-email')
       await entrarNoZync(credencial.user)
       navegar('/')
     } catch (err) {

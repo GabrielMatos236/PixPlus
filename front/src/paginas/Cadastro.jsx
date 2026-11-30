@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { createUserWithEmailAndPassword, sendEmailVerification, signOut, deleteUser } from 'firebase/auth'
+import { Link, useNavigate } from 'react-router-dom'
+import { createUserWithEmailAndPassword, sendEmailVerification, deleteUser } from 'firebase/auth'
 import { auth } from '../firebase'
 import { entrarNoZync, mensagemFirebase } from '../entrada'
 import { MarcaZ, NomeZync } from '../componentes/Logo'
@@ -33,15 +33,14 @@ export default function Cadastro() {
   const [form, setForm] = useState({ nome: '', email: '', cpf: '', senha: '' })
   const [termos, setTermos] = useState(false)
   const [erro, setErro] = useState('')
-  const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const navegar = useNavigate()
 
   const mudar = (campo) => (e) => setForm({ ...form, [campo]: e.target.value })
 
   async function cadastrar(e) {
     e.preventDefault()
     setErro('')
-    setAviso('')
     if (!cpfValido(form.cpf)) return setErro('CPF inválido: confira os números')
     if (!termos) return setErro('Para criar a conta, aceite os termos de uso')
 
@@ -51,9 +50,9 @@ export default function Cadastro() {
       credencial = await createUserWithEmailAndPassword(auth, form.email, form.senha)
       await entrarNoZync(credencial.user, { nome: form.nome, cpf: form.cpf })
       await sendEmailVerification(credencial.user)
-      localStorage.removeItem('token')
-      await signOut(auth)
-      setAviso('Enviamos um link para o seu e-mail. Confirme e depois faça login.')
+      // Continua logada no Firebase: a tela de confirmação entra sozinha quando o
+      // link do e-mail for clicado (o nosso token só sai com o e-mail confirmado)
+      navegar('/confirmar-email')
     } catch (err) {
       // erro do nosso backend (não tem err.code): desfaz a conta do Firebase pra poder tentar de novo
       if (credencial && !err.code) await deleteUser(credencial.user).catch(() => {})
@@ -99,7 +98,6 @@ export default function Cadastro() {
           Li e aceito os termos de uso e a política de privacidade
         </button>
         {erro && <p role="alert">{erro}</p>}
-        {aviso && <p role="status">{aviso}</p>}
       </form>
 
       <div className="espaco" />

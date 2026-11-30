@@ -1,8 +1,10 @@
 import { chamar } from './api'
 
-// troca o token do Firebase pelo nosso JWT (POST /auth/firebase) e guarda
-export async function entrarNoZync(usuarioFirebase, extras = {}) {
-  const idToken = await usuarioFirebase.getIdToken()
+// troca o token do Firebase pelo nosso JWT (POST /auth/firebase) e guarda.
+// tokenNovo: pede ao Firebase um token novo em vez de usar o guardado. Precisa logo
+// depois da confirmação do e-mail: o token guardado ainda diz email_verified = false.
+export async function entrarNoZync(usuarioFirebase, extras = {}, tokenNovo = false) {
+  const idToken = await usuarioFirebase.getIdToken(tokenNovo)
   const dados = await chamar('/auth/firebase', { metodo: 'POST', corpo: { idToken, ...extras } })
   // No cadastro o token vem null: o Auth só entrega o nosso JWT depois que o e-mail é confirmado.
   if (dados.token) localStorage.setItem('token', dados.token)

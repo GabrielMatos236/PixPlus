@@ -3,11 +3,12 @@ import { Navigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { chamar } from '../api'
 import { useSessao } from '../sessao'
-import { paraCentavos, reais } from '../formatar'
+import { reais } from '../formatar'
 import { gerarCodigoPix } from '../pixCopiaECola'
 import { copiar } from '../copiar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
+import CampoValor from '../componentes/CampoValor'
 
 // Receber Pix: QR Code + "copia e cola" com a chave da conta (e o valor, se a
 // pessoa preencher). Quem paga cola o código na tela de Pix, e a chave e o valor
@@ -15,21 +16,19 @@ import Icone from '../componentes/Icone'
 // que é como o dinheiro entra no Zync.
 export default function Receber() {
   const { usuario, conta, semConta, carregando, erro: erroSessao, sair } = useSessao()
-  const [valor, setValor] = useState('')
+  const [centavos, setCentavos] = useState(0) // 0 = sem valor: quem paga escolhe
   const [copiado, setCopiado] = useState(false)
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
 
   const [depositoAberto, setDepositoAberto] = useState(false)
-  const [valorDeposito, setValorDeposito] = useState('')
+  const [centavosDeposito, setCentavosDeposito] = useState(0)
   const [depositando, setDepositando] = useState(false)
 
   if (carregando) return <p className="carregando">Carregando...</p>
   if (erroSessao) return <p role="alert">{erroSessao}</p>
   if (semConta) return <Navigate to="/" replace />
 
-  // valor inválido ou vazio = código sem valor (quem paga escolhe)
-  const centavos = valor.trim() ? paraCentavos(valor) : null
   const codigo = gerarCodigoPix({ chave: conta.chave_pix, nome: usuario?.nome, centavos })
 
   async function copiarCodigo() {
@@ -60,13 +59,12 @@ export default function Receber() {
     if (depositando) return
     setErro('')
     setAviso('')
-    const centavosDeposito = paraCentavos(valorDeposito)
-    if (!centavosDeposito) return setErro('Digite um valor entre 0,01 e 1.000.000,00, como 50,00')
+    if (!centavosDeposito) return setErro('Digite o valor do depósito.')
     setDepositando(true)
     try {
       await chamar(`/contas/${conta.id}/depositos`, { metodo: 'POST', corpo: { valor: centavosDeposito } })
       const { saldo } = await chamar(`/contas/${conta.id}/saldo`)
-      setValorDeposito('')
+      setCentavosDeposito(0)
       setDepositoAberto(false)
       setAviso(`Depósito de ${reais(centavosDeposito)} feito. Saldo agora: ${reais(saldo)}.`)
     } catch (err) {
@@ -87,10 +85,9 @@ export default function Receber() {
         <label htmlFor="valor-receber">Valor (opcional)</label>
         <div className="campo-com-prefixo">
           <span>R$</span>
-          <input id="valor-receber" inputMode="decimal" placeholder="Deixe vazio pra quem paga escolher"
-            value={valor} onChange={(e) => { setValor(e.target.value); setCopiado(false) }} />
+          <CampoValor id="valor-receber" placeholder="Deixe vazio pra quem paga escolher"
+            centavos={centavos} onChange={(c) => { setCentavos(c); setCopiado(false) }} />
         </div>
-        {valor.trim() && !centavos && <p className="nota">Valor inválido: o código sai sem valor.</p>}
       </div>
 
       <div className="moldura-qr">
@@ -116,8 +113,8 @@ export default function Receber() {
             <label htmlFor="valor-deposito">Depósito de teste</label>
             <div className="campo-com-prefixo">
               <span>R$</span>
-              <input id="valor-deposito" inputMode="decimal" placeholder="50,00" autoFocus
-                value={valorDeposito} onChange={(e) => setValorDeposito(e.target.value)} />
+              <CampoValor id="valor-deposito" placeholder="50,00" autoFocus
+                centavos={centavosDeposito} onChange={setCentavosDeposito} />
             </div>
           </div>
           <button type="submit" className="botao-principal" disabled={depositando}>

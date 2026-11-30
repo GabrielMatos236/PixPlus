@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import Splash from './paginas/Splash'
 import Login from './paginas/Login'
 import Cadastro from './paginas/Cadastro'
+import ConfirmarEmail from './paginas/ConfirmarEmail'
 import Inicio from './paginas/Inicio'
 import EnviarPix from './paginas/EnviarPix'
 import Receber from './paginas/Receber'
@@ -31,6 +32,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/cadastro" element={<Cadastro />} />
+      {/* sem RotaPrivada: aqui a pessoa ainda não tem o nosso token, só o login do Firebase */}
+      <Route path="/confirmar-email" element={<ConfirmarEmail />} />
       <Route path="/" element={<RotaPrivada><Inicio /></RotaPrivada>} />
       <Route path="/pix" element={<RotaPrivada><EnviarPix /></RotaPrivada>} />
       <Route path="/extrato" element={<RotaPrivada><Extrato /></RotaPrivada>} />

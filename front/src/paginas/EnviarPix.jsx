@@ -2,15 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { chamar, gerarUuid } from '../api'
 import { useSessao } from '../sessao'
-import { reais, paraCentavos, inicial, dataHora } from '../formatar'
+import { reais, inicial, dataHora } from '../formatar'
 import { lerCodigoPix } from '../pixCopiaECola'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
+import CampoValor from '../componentes/CampoValor'
 
 const ATALHOS = [1000, 5000, 10000] // R$ 10, 50, 100
-
-// 2500 → "25,00" (para preencher o campo de valor)
-const paraTexto = (centavos) => (centavos / 100).toFixed(2).replace('.', ',')
 
 // "bia@zync" → "bia"; o resto aparece inteiro, cortado em 10 letras
 const apelido = (chave) => (chave.includes('@') ? chave.split('@')[0] : chave).slice(0, 10)
@@ -20,7 +18,7 @@ export default function EnviarPix() {
   const [saldo, setSaldo] = useState(null)
   const [recentes, setRecentes] = useState([])
   const [chave, setChave] = useState('')
-  const [valor, setValor] = useState('')
+  const [centavos, setCentavos] = useState(0) // valor do Pix, em centavos
   const [lido, setLido] = useState('') // aviso de "código Pix lido"
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -62,7 +60,7 @@ export default function EnviarPix() {
     const codigo = lerCodigoPix(texto)
     if (codigo) {
       setChave(codigo.chave)
-      if (codigo.centavos) setValor(paraTexto(codigo.centavos))
+      if (codigo.centavos) setCentavos(codigo.centavos)
       setLido(`Código Pix lido: ${codigo.chave}${codigo.centavos ? `, ${reais(codigo.centavos)}` : ''}`)
     } else {
       setChave(texto)
@@ -74,8 +72,7 @@ export default function EnviarPix() {
     e.preventDefault()
     setErro('')
     if (!chave.trim()) return setErro('Para quem? Digite a chave Pix ou escolha um contato.')
-    const centavos = paraCentavos(valor)
-    if (!centavos) return setErro('Digite um valor entre 0,01 e 1.000.000,00, como 25,00')
+    if (!centavos) return setErro('Quanto? Digite o valor do Pix.')
 
     // Mesma normalização do back: sem espaços nas pontas e em minúsculas.
     const destino = chave.trim().toLowerCase()
@@ -117,7 +114,7 @@ export default function EnviarPix() {
   function outroPix() {
     setComprovante(null)
     setChave('')
-    setValor('')
+    setCentavos(0)
     setLido('')
     chamar(`/contas/${conta.id}/saldo`).then((s) => setSaldo(s.saldo)).catch(() => {})
   }
@@ -146,8 +143,6 @@ export default function EnviarPix() {
       </div>
     )
   }
-
-  const centavosDigitados = paraCentavos(valor)
 
   return (
     <form className="tela tela-pix" onSubmit={enviar}>
@@ -184,17 +179,17 @@ export default function EnviarPix() {
         <label htmlFor="valor-pix">Quanto?</label>
         <div className="linha-valor">
           <span>R$</span>
-          <input id="valor-pix" inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
+          <CampoValor id="valor-pix" centavos={centavos} onChange={setCentavos} />
         </div>
         <div className="atalhos-valor">
           {ATALHOS.map((c) => (
-            <button key={c} type="button" onClick={() => setValor(paraTexto(c))}>R$ {c / 100}</button>
+            <button key={c} type="button" onClick={() => setCentavos(c)}>R$ {c / 100}</button>
           ))}
         </div>
       </div>
 
       {erro && <p role="alert" className="margem-topo">{erro}</p>}
-      {centavosDigitados && saldo !== null && centavosDigitados > saldo && !erro && (
+      {centavos > 0 && saldo !== null && centavos > saldo && !erro && (
         <p className="nota margem-topo">O valor passa do seu saldo: o Pix vai ser recusado.</p>
       )}
 
