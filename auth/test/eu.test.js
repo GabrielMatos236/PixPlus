@@ -108,3 +108,12 @@ test('o navegador pode mandar o cabeçalho Authorization (preflight do CORS)', a
   assert.equal(resposta.status, 200)
   assert.match(resposta.headers['access-control-allow-headers'], /Authorization/i)
 })
+
+test('token assinado com o nosso segredo, mas com sub que não é UUID: 401, não 500', async () => {
+  for (const sub of ['qualquer-id', '', 123, undefined]) {
+    const token = jwt.sign(sub === undefined ? {} : { sub }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' })
+    const resposta = await request(app).get('/auth/eu').set('Authorization', `Bearer ${token}`)
+    assert.equal(resposta.status, 401, `sub ${JSON.stringify(sub)}`)
+    assert.equal(resposta.body.erro, 'token inválido')
+  }
+})

@@ -20,8 +20,13 @@ export function criarRotasFirebase(verificarTokenFirebase) {
     const firebase = await verificarTokenFirebase(corpo.idToken) // 401 ou 503 se der errado
 
     // 1. Já entrou antes: só devolve o nosso token. Nome e CPF do corpo são ignorados.
+    //    E-mail ainda não confirmado não entra. O front já confere isso no login, mas
+    //    quem chama a API direto (curl, Postman) passaria por fora do front.
     const existente = await buscarPorFirebaseUid(firebase.uid)
-    if (existente) return res.json({ token: emitirToken(existente.id) })
+    if (existente) {
+      if (!firebase.emailVerificado) throw new ErroHttp(403, 'confirme seu e-mail antes de entrar')
+      return res.json({ token: emitirToken(existente.id) })
+    }
 
     // 2. Primeiro acesso. Os "não" que não dependem do que a pessoa digitar vêm antes,
     //    para ela não preencher nome e CPF e só depois descobrir que não ia dar.
@@ -42,7 +47,11 @@ export function criarRotasFirebase(verificarTokenFirebase) {
         cpf: corpo.cpf,
         firebaseUid: firebase.uid,
       })
-      res.status(201).json({ token: emitirToken(usuario.id) })
+      // O cadastro acontece ANTES de a pessoa confirmar o e-mail (o front cria o
+      // usuário e só depois manda o link). Então o usuário é criado, mas o nosso
+      // token só sai com o e-mail confirmado: sem isso, dava para cadastrar com o
+      // e-mail de outra pessoa e já usar o banco.
+      res.status(201).json({ token: firebase.emailVerificado ? emitirToken(usuario.id) : null })
     } catch (erro) {
       if (erro.code !== DUPLICADO) throw erro
 
@@ -50,7 +59,7 @@ export function criarRotasFirebase(verificarTokenFirebase) {
       // o outro pedido acabou de criar o usuário. Entra com ele.
       if (erro.constraint === 'usuario_firebase_uid_key') {
         const usuario = await buscarPorFirebaseUid(firebase.uid)
-        return res.json({ token: emitirToken(usuario.id) })
+        return res.json({ token: firebase.emailVerificado ? emitirToken(usuario.id) : null })
       }
       if (erro.constraint === 'usuario_cpf_key') throw new ErroHttp(409, 'cpf já cadastrado')
       throw new ErroHttp(409, 'e-mail já cadastrado')

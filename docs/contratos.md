@@ -51,9 +51,11 @@ Formato de erro de todos os endpoints: `{ "erro": "mensagem" }`. Erros de valida
   - `idToken`: o que o SDK do Firebase devolve depois do login (`await usuario.getIdToken()`)
   - `nome` e `cpf`: só no primeiro acesso, mesmas regras do cadastro. No login com Google, o nome vem do Google se não for mandado
 - Resposta 200 (já tinha entrado antes) ou 201 (primeiro acesso, usuário criado): `{ "token": "string" }`, o mesmo JWT do `POST /auth/login`
+- E-mail confirmado: o token só sai se o token do Firebase vier com `email_verified = true`. No primeiro acesso (o cadastro, que acontece antes de a pessoa clicar no link), o usuário é criado do mesmo jeito, mas a resposta é 201 com `{ "token": null }`. Depois disso, enquanto o e-mail não for confirmado, a resposta é 403
 - Erros:
   - 400: dados inválidos
   - 401: `token do firebase inválido ou expirado`
+  - 403: `confirme seu e-mail antes de entrar` (usuário já existe, mas o e-mail ainda não foi confirmado no Firebase)
   - 409: `e-mail já cadastrado` (o e-mail já tem cadastro com senha; as contas não são ligadas) ou `cpf já cadastrado`
   - 422: `complete o cadastro`, com `detalhes` dizendo o que falta (`nome`, `cpf` ou os dois). O front mostra a tela de completar cadastro e manda de novo com o mesmo `idToken`; ou `a conta do firebase precisa ter e-mail`
   - 503: `firebase indisponível, tente de novo` (o Auth não conseguiu falar com o Google) ou `login pelo firebase não configurado no servidor` (falta `FIREBASE_PROJECT_ID`)

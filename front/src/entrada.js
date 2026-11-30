@@ -4,7 +4,8 @@ import { chamar } from './api'
 export async function entrarNoZync(usuarioFirebase, extras = {}) {
   const idToken = await usuarioFirebase.getIdToken()
   const dados = await chamar('/auth/firebase', { metodo: 'POST', corpo: { idToken, ...extras } })
-  localStorage.setItem('token', dados.token)
+  // No cadastro o token vem null: o Auth só entrega o nosso JWT depois que o e-mail é confirmado.
+  if (dados.token) localStorage.setItem('token', dados.token)
 }
 
 // erros do Firebase têm "code"; os do nosso backend não, e caem no err.message
