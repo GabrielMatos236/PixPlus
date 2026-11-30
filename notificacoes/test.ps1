@@ -22,6 +22,11 @@ $senhaCodificada = [Uri]::EscapeDataString($senhaBanco)
 $urlAnterior = $env:DATABASE_URL
 $segredoAnterior = $env:JWT_SECRET
 
+# Cria o banco notificacoes_test na primeira vez. Se já existir, o erro é ignorado.
+Push-Location $raizProjeto
+docker compose exec -T notificacoes-db createdb -U notificacoes notificacoes_test *> $null
+Pop-Location
+
 Push-Location $PSScriptRoot
 
 try {
