@@ -146,7 +146,10 @@ export default function Inicio() {
           <span className="sub-topo">{saudacao()},</span>
           <strong>{usuario?.nome?.split(' ')[0]}</strong>
         </div>
-        <button type="button" className="link" onClick={sair}>Sair</button>
+        <nav className="acoes-topo">
+          <Link to="/conta" className="link">Minha conta</Link>
+          <button type="button" className="link" onClick={sair}>Sair</button>
+        </nav>
       </header>
 
       <section className="cartao-saldo">

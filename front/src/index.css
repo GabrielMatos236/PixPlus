@@ -102,3 +102,29 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .aviso:not(.lido) .desc { font-weight: 600; }
 .aviso.lido { opacity: 0.65; }
 .contador { background: var(--zync-ouro); color: var(--zync-texto-sobre-ouro); border-radius: 999px; font-size: 12px; padding: 2px 8px; }
+
+[role='status'] { color: var(--zync-ouro); margin: 0; font-size: 14px; }
+
+/* topo da tela inicial: "Minha conta" e "Sair" lado a lado */
+.acoes-topo { display: flex; gap: 16px; align-items: center; }
+.acoes-topo .link { display: inline-flex; align-items: center; min-height: var(--zync-alvo-toque); font-size: 15px; }
+
+/* Minha conta: trocar chave Pix e encerrar conta */
+.conta { display: flex; flex-direction: column; gap: 20px; }
+.conta h1 { margin: 0; }
+.painel { background: var(--zync-superficie); border-radius: var(--zync-raio-card); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.painel h2 { margin: 0; font-size: 16px; }
+.chave-atual { margin: 0; font-size: 18px; font-weight: 600; color: var(--zync-ouro); word-break: break-all; }
+.nota { margin: 0; font-size: 13px; color: var(--zync-texto-secundario); }
+.botao-perigo {
+  height: 52px;
+  border-radius: var(--zync-raio-pilula);
+  border: 1.5px solid #ff8a80;
+  background: none;
+  color: #ff8a80;
+  font-size: 15px;
+  font-weight: 600;
+}
+.botao-perigo.cheio { background: #ff8a80; color: #2a0f0c; }
+.confirmacao { display: flex; flex-direction: column; gap: 8px; }
+.confirmacao p { margin: 0; font-weight: 500; }

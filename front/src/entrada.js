@@ -15,7 +15,6 @@ export function mensagemFirebase(err) {
     'auth/email-already-in-use': 'Esse e-mail já tem cadastro no Firebase. Entre em vez de criar conta.',
     'auth/weak-password': 'Senha fraca: use pelo menos 8 caracteres',
     'auth/invalid-email': 'E-mail inválido',
-    'auth/popup-closed-by-user': 'A janela do Google foi fechada antes de entrar',
     'auth/too-many-requests': 'Muitas tentativas. Espere um pouco e tente de novo',
     'auth/network-request-failed': 'Sem conexão com o Firebase',
     'auth/operation-not-allowed': 'Esse tipo de login não está ligado no Firebase',

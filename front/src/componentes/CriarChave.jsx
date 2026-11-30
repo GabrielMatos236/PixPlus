@@ -4,16 +4,21 @@ import { chamar } from '../api'
 export default function CriarChave({ onCriada, onSair }) {
   const [chave, setChave] = useState('')
   const [erro, setErro] = useState('')
+  const [criando, setCriando] = useState(false)
 
   async function criar(e) {
     e.preventDefault()
+    if (criando) return // clique duplo: o segundo virava 409 "você já tem uma conta"
     setErro('')
+    setCriando(true)
     try {
       const conta = await chamar('/contas', { metodo: 'POST', corpo: { chave_pix: chave } })
       onCriada(conta)
     } catch (err) {
       if (err.status === 401) onSair()
       else setErro(err.message)
+    } finally {
+      setCriando(false)
     }
   }
 
@@ -29,7 +34,7 @@ export default function CriarChave({ onCriada, onSair }) {
         required
       />
       {erro && <p role="alert">{erro}</p>}
-      <button type="submit">Criar conta</button>
+      <button type="submit" disabled={criando}>{criando ? 'Criando...' : 'Criar conta'}</button>
     </form>
   )
 }
