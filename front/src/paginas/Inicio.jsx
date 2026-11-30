@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { chamar } from '../api'
-import { reais, dataHora, paraCentavos } from '../formatar'
+import { useSessao } from '../sessao'
+import { reais, inicial } from '../formatar'
 import CriarChave from '../componentes/CriarChave'
-import { signOut } from 'firebase/auth'
-import { auth } from '../firebase'
+import BarraNavegacao from '../componentes/BarraNavegacao'
+import Icone from '../componentes/Icone'
+import LinhaMovimento from '../componentes/LinhaMovimento'
 
 function saudacao() {
   const h = new Date().getHours()
@@ -13,209 +15,157 @@ function saudacao() {
   return 'Boa noite'
 }
 
-// o extrato só traz tipo e transferencia_id; é daí que sai o texto
-function descricao(l) {
-  if (l.tipo === 'debito') return 'Pix enviado'
-  return l.transferencia_id ? 'Pix recebido' : 'Depósito'
+// Olho do saldo: lembra a escolha neste navegador (só conveniência; se o
+// navegador bloquear o armazenamento, volta a mostrar o saldo)
+function lerMostrar() {
+  try { return localStorage.getItem('mostrarSaldo') !== 'nao' } catch { return true }
+}
+function gravarMostrar(mostrar) {
+  try { localStorage.setItem('mostrarSaldo', mostrar ? 'sim' : 'nao') } catch { /* sem armazenamento */ }
 }
 
-export default function Inicio() {
-  const navegar = useNavigate()
-  const [usuario, setUsuario] = useState(null)
-  const [conta, setConta] = useState(null)
-  const [semConta, setSemConta] = useState(false)
-  const [saldo, setSaldo] = useState(0)
-  const [lancamentos, setLancamentos] = useState([])
-  const [avisos, setAvisos] = useState([])
-  const [mostrar, setMostrar] = useState(true)
-  const [valor, setValor] = useState('')
-  const [erro, setErro] = useState('')
-  const [carregando, setCarregando] = useState(true)
-  const [depositando, setDepositando] = useState(false)
+const ATALHOS = [
+  { para: '/pix', icone: 'enviar', rotulo: 'Pagar' },
+  { para: '/receber', icone: 'receber', rotulo: 'Receber' },
+  { para: '/extrato', icone: 'lista', rotulo: 'Extrato' },
+  { para: '/chaves', icone: 'chave', rotulo: 'Chaves' },
+]
 
-  const sair = useCallback(() => {
-    localStorage.removeItem('token')
-    signOut(auth)
-    navegar('/login')
-  }, [navegar])
+export default function Inicio() {
+  const { usuario, conta, contaCriada, semConta, carregando, erro: erroSessao, sair } = useSessao()
+  const [saldo, setSaldo] = useState(null)
+  const [hoje, setHoje] = useState(null)
+  const [lancamentos, setLancamentos] = useState([])
+  const [naoLidas, setNaoLidas] = useState(0)
+  const [aviso, setAviso] = useState(null) // aviso novo que acabou de chegar
+  const [mostrar, setMostrar] = useState(lerMostrar)
+  const [erro, setErro] = useState('')
+  const avisosVistos = useRef(null) // ids já vistos; null = ainda não carregou a primeira vez
 
   const carregarConta = useCallback(async (c) => {
-    const [s, e] = await Promise.all([
-      chamar(`/contas/${c.id}/saldo`),
-      chamar(`/contas/${c.id}/extrato?limite=10`),
-    ])
-    setSaldo(s.saldo)
-    setLancamentos(e.lancamentos)
-  }, [])
-
-  // se o serviço de avisos falhar, a tela inicial continua funcionando
-  const carregarAvisos = useCallback(async () => {
     try {
-      const r = await chamar('/notificacoes?limite=10')
-      setAvisos(r.notificacoes)
+      const [s, e, r] = await Promise.all([
+        chamar(`/contas/${c.id}/saldo`),
+        chamar(`/contas/${c.id}/extrato?limite=4`),
+        chamar(`/contas/${c.id}/resumo`),
+      ])
+      setSaldo(s.saldo)
+      setLancamentos(e.lancamentos)
+      setHoje(r.hoje)
     } catch (err) {
       if (err.status === 401) sair()
+      else setErro(err.message)
     }
   }, [sair])
 
-  useEffect(() => {
-    async function iniciar() {
-      try {
-        setUsuario(await chamar('/auth/eu'))
-        try {
-          const c = await chamar('/contas/minha')
-          setConta(c)
-          await carregarConta(c)
-          await carregarAvisos()
-        } catch (err) {
-          if (err.status === 404) setSemConta(true)
-          else throw err
-        }
-      } catch (err) {
-        if (err.status === 401) sair()
-        else setErro(err.message)
-      } finally {
-        setCarregando(false)
+  // O aviso chega uns segundos depois do Pix (outbox → worker → Notificações),
+  // então a tela confere a cada 10 s. Aviso novo: mostra no topo e atualiza o saldo.
+  // Se Notificações estiver fora, a tela segue funcionando sem os avisos.
+  const conferirAvisos = useCallback(async (c) => {
+    try {
+      const { notificacoes } = await chamar('/notificacoes?limite=20')
+      setNaoLidas(notificacoes.filter((n) => !n.lida).length)
+      const vistos = avisosVistos.current
+      const novos = vistos ? notificacoes.filter((n) => !n.lida && !vistos.has(n.id)) : []
+      avisosVistos.current = new Set(notificacoes.map((n) => n.id))
+      if (novos.length > 0) {
+        setAviso(novos[0].mensagem)
+        carregarConta(c)
       }
+    } catch (err) {
+      if (err.status === 401) sair()
     }
-    iniciar()
-  }, [carregarConta, carregarAvisos, sair])
+  }, [carregarConta, sair])
 
-  // o aviso chega depois do Pix (passa pela outbox e pelo worker), então a tela confere de novo a cada 10 s
   useEffect(() => {
     if (!conta) return
-    const timer = setInterval(carregarAvisos, 10000)
+    async function primeiraCarga() {
+      await Promise.all([carregarConta(conta), conferirAvisos(conta)])
+    }
+    primeiraCarga()
+    const timer = setInterval(() => conferirAvisos(conta), 10000)
     return () => clearInterval(timer)
-  }, [conta, carregarAvisos])
+  }, [conta, carregarConta, conferirAvisos])
 
-  async function depositar(e) {
-    e.preventDefault()
-    if (depositando) return // clique duplo: o segundo não faz nada
-    setErro('')
-    const centavos = paraCentavos(valor)
-    if (!centavos) {
-      setErro('Digite um valor entre 0,01 e 1.000.000,00, como 50,00')
-      return
-    }
-    setDepositando(true)
-    try {
-      await chamar(`/contas/${conta.id}/depositos`, { metodo: 'POST', corpo: { valor: centavos } })
-      setValor('')
-      await carregarConta(conta)
-    } catch (err) {
-      if (err.status === 401) sair()
-      else setErro(err.message)
-    } finally {
-      setDepositando(false)
-    }
+  // o aviso some sozinho depois de 6 s
+  useEffect(() => {
+    if (!aviso) return
+    const timer = setTimeout(() => setAviso(null), 6000)
+    return () => clearTimeout(timer)
+  }, [aviso])
+
+  if (carregando) return <p className="carregando">Carregando...</p>
+  if (erroSessao) return <p role="alert">{erroSessao}</p>
+  if (semConta) return <CriarChave onCriada={contaCriada} onSair={sair} />
+
+  const primeiroNome = usuario?.nome?.split(' ')[0] ?? ''
+
+  function alternarSaldo() {
+    gravarMostrar(!mostrar)
+    setMostrar(!mostrar)
   }
-
-  async function marcarLido(aviso) {
-    if (aviso.lida) return
-    try {
-      const nova = await chamar(`/notificacoes/${aviso.id}`, { metodo: 'PATCH', corpo: { lida: true } })
-      setAvisos((lista) => lista.map((a) => (a.id === nova.id ? nova : a)))
-    } catch (err) {
-      if (err.status === 401) sair()
-      else setErro(err.message)
-    }
-  }
-
-  if (carregando) return <p className="sub">Carregando...</p>
-
-  if (semConta) {
-    return (
-      <CriarChave
-        onSair={sair}
-        onCriada={(c) => {
-          setConta(c)
-          setSaldo(0)
-          setLancamentos([])
-          setSemConta(false)
-        }}
-      />
-    )
-  }
-
-  const naoLidas = avisos.filter((a) => !a.lida).length
 
   return (
-    <div className="inicio">
-      <header className="topo">
-        <div>
-          <span className="sub-topo">{saudacao()},</span>
-          <strong>{usuario?.nome?.split(' ')[0]}</strong>
+    <div className="tela inicio">
+      {aviso && (
+        <Link to="/avisos" className="aviso-chegou" role="status">
+          <Icone nome="sino" tamanho={18} />
+          <span>{aviso}</span>
+        </Link>
+      )}
+
+      <header className="cabecalho-inicio">
+        <div className="quem">
+          <Link to="/perfil" className="avatar-pequeno" aria-label="Perfil">{inicial(primeiroNome)}</Link>
+          <div className="ola">
+            <span>{saudacao()},</span>
+            <strong>{primeiroNome}</strong>
+          </div>
         </div>
-        <nav className="acoes-topo">
-          <Link to="/conta" className="link">Minha conta</Link>
-          <button type="button" className="link" onClick={sair}>Sair</button>
-        </nav>
+        <Link to="/avisos" className="botao-icone" aria-label={naoLidas ? `Notificações: ${naoLidas} não lidas` : 'Notificações'}>
+          <Icone nome="sino" />
+          {naoLidas > 0 && <span className="ponto-novo" aria-hidden="true" />}
+        </Link>
       </header>
 
-      <section className="cartao-saldo">
+      <section className="cartao-dourado" aria-label="Saldo">
         <div className="linha">
           <span>Saldo disponível</span>
-          <button type="button" className="link-escuro" onClick={() => setMostrar(!mostrar)}>
-            {mostrar ? 'Ocultar' : 'Mostrar'}
+          <button type="button" className="olho" onClick={alternarSaldo} aria-label={mostrar ? 'Esconder saldo' : 'Mostrar saldo'}>
+            <Icone nome={mostrar ? 'olho' : 'olhoFechado'} tamanho={22} />
           </button>
         </div>
-        <div className="saldo">{mostrar ? reais(saldo) : 'R$ ••••'}</div>
-        <span className="chave">Chave Pix: {conta?.chave_pix}</span>
+        <div className="valor-saldo">{saldo === null ? '...' : mostrar ? reais(saldo) : 'R$ ••••••'}</div>
+        <div className="linha rodape-cartao">
+          <span className="chave-cartao">Chave {conta.chave_pix}</span>
+          {hoje?.entradas > 0 && mostrar && <span className="pilula-hoje">+ {reais(hoje.entradas)} hoje</span>}
+        </div>
       </section>
-      <Link to="/pix" className="botao-pix">Enviar Pix</Link>
 
-      <form className="deposito" onSubmit={depositar}>
-        <input
-          inputMode="decimal"
-          placeholder="Depositar (ex.: 50,00)"
-          aria-label="Valor do depósito"
-          value={valor}
-          onChange={(e) => setValor(e.target.value)}
-        />
-        <button type="submit" disabled={depositando}>
-          {depositando ? 'Processando...' : 'Depositar'}
-        </button>
-      </form>
-      {erro && <p role="alert">{erro}</p>}
+      <nav className="atalhos" aria-label="Atalhos">
+        {ATALHOS.map((a) => (
+          <Link key={a.para} to={a.para} className="atalho">
+            <span className="quadrado-icone"><Icone nome={a.icone} tamanho={24} /></span>
+            {a.rotulo}
+          </Link>
+        ))}
+      </nav>
 
-      <section className="avisos">
-        <h2>
-          Avisos {naoLidas > 0 && <span className="contador">{naoLidas}</span>}
-        </h2>
-        {avisos.length === 0 && <p className="sub">Nenhum aviso por enquanto.</p>}
-        <ul>
-          {avisos.map((a) => (
-            <li key={a.id}>
-              <button
-                type="button"
-                className={a.lida ? 'aviso lido' : 'aviso'}
-                onClick={() => marcarLido(a)}
-              >
-                <span className="desc">{a.mensagem}</span>
-                <span className="data">{dataHora(a.criada_em)}</span>
-              </button>
-            </li>
-          ))}
+      <section className="folha">
+        <div className="cabeca-folha">
+          <h2>Últimas movimentações</h2>
+          <Link to="/extrato">Ver tudo</Link>
+        </div>
+        {erro && <p role="alert">{erro}</p>}
+        {lancamentos.length === 0 && !erro && (
+          <p className="vazio">Nenhuma movimentação ainda. Que tal <Link to="/receber">fazer um depósito</Link>?</p>
+        )}
+        <ul className="lista-movimentos">
+          {lancamentos.map((l) => <LinhaMovimento key={l.id} lancamento={l} destaque />)}
         </ul>
       </section>
 
-      <section className="movimentacoes">
-        <h2>Últimas movimentações</h2>
-        {lancamentos.length === 0 && <p className="sub">Nenhuma movimentação ainda.</p>}
-        <ul>
-          {lancamentos.map((l) => (
-            <li key={l.id}>
-              <div>
-                <span className="desc">{descricao(l)}</span>
-                <span className="data">{dataHora(l.criado_em)}</span>
-              </div>
-              <span className={l.tipo === 'credito' ? 'valor entrada' : 'valor saida'}>
-                {l.tipo === 'credito' ? '+ ' : '− '}{reais(l.valor)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <BarraNavegacao />
     </div>
   )
 }

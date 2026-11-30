@@ -1,13 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { chamar, gerarUuid } from '../api'
-import { reais, paraCentavos } from '../formatar'
+import { useSessao } from '../sessao'
+import { reais, paraCentavos, inicial, dataHora } from '../formatar'
+import { lerCodigoPix } from '../pixCopiaECola'
+import Voltar from '../componentes/Voltar'
+import Icone from '../componentes/Icone'
+
+const ATALHOS = [1000, 5000, 10000] // R$ 10, 50, 100
+
+// 2500 → "25,00" (para preencher o campo de valor)
+const paraTexto = (centavos) => (centavos / 100).toFixed(2).replace('.', ',')
+
+// "bia@zync" → "bia"; o resto aparece inteiro, cortado em 10 letras
+const apelido = (chave) => (chave.includes('@') ? chave.split('@')[0] : chave).slice(0, 10)
 
 export default function EnviarPix() {
-  const navegar = useNavigate()
+  const { conta, semConta, carregando, erro: erroSessao, sair } = useSessao()
   const [saldo, setSaldo] = useState(null)
+  const [recentes, setRecentes] = useState([])
   const [chave, setChave] = useState('')
   const [valor, setValor] = useState('')
+  const [lido, setLido] = useState('') // aviso de "código Pix lido"
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [comprovante, setComprovante] = useState(null)
@@ -17,34 +31,52 @@ export default function EnviarPix() {
   // valor, é outro Pix: chave nova.
   const tentativa = useRef(null)
 
-  function sair() {
-    localStorage.removeItem('token')
-    navegar('/login')
-  }
-
+  // Saldo e "contatos recentes": as últimas chaves para quem a pessoa mandou Pix
+  // (os débitos do extrato, com a chave da outra conta)
   useEffect(() => {
+    if (!conta) return
     async function carregar() {
       try {
-        const conta = await chamar('/contas/minha')
-        const s = await chamar(`/contas/${conta.id}/saldo`)
+        const [s, e] = await Promise.all([
+          chamar(`/contas/${conta.id}/saldo`),
+          chamar(`/contas/${conta.id}/extrato?tipo=debito&limite=30`),
+        ])
         setSaldo(s.saldo)
+        const chaves = [...new Set(e.lancamentos.map((l) => l.contraparte).filter(Boolean))]
+        setRecentes(chaves.slice(0, 4))
       } catch (err) {
         if (err.status === 401) sair()
         else setErro(err.message)
       }
     }
     carregar()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [conta, sair])
+
+  if (carregando) return <p className="carregando">Carregando...</p>
+  if (erroSessao) return <p role="alert">{erroSessao}</p>
+  if (semConta) return <Navigate to="/" replace />
+
+  // Colou um código "copia e cola" (o da tela Receber) no campo da chave:
+  // a chave e o valor saem de dentro dele
+  function mudarChave(texto) {
+    const codigo = lerCodigoPix(texto)
+    if (codigo) {
+      setChave(codigo.chave)
+      if (codigo.centavos) setValor(paraTexto(codigo.centavos))
+      setLido(`Código Pix lido: ${codigo.chave}${codigo.centavos ? `, ${reais(codigo.centavos)}` : ''}`)
+    } else {
+      setChave(texto)
+      setLido('')
+    }
+  }
 
   async function enviar(e) {
     e.preventDefault()
     setErro('')
+    if (!chave.trim()) return setErro('Para quem? Digite a chave Pix ou escolha um contato.')
     const centavos = paraCentavos(valor)
-    if (!centavos) {
-      setErro('Digite um valor entre 0,01 e 1.000.000,00, como 25,00')
-      return
-    }
+    if (!centavos) return setErro('Digite um valor entre 0,01 e 1.000.000,00, como 25,00')
+
     // Mesma normalização do back: sem espaços nas pontas e em minúsculas.
     const destino = chave.trim().toLowerCase()
     const mesmoPix = tentativa.current?.destino === destino && tentativa.current?.centavos === centavos
@@ -82,49 +114,99 @@ export default function EnviarPix() {
     }
   }
 
+  function outroPix() {
+    setComprovante(null)
+    setChave('')
+    setValor('')
+    setLido('')
+    chamar(`/contas/${conta.id}/saldo`).then((s) => setSaldo(s.saldo)).catch(() => {})
+  }
+
   if (comprovante) {
+    const pendente = comprovante.status === 'pendente'
     return (
-      <div className="pix">
-        <h1>{comprovante.status === 'pendente' ? 'Pix em processamento' : 'Pix enviado'}</h1>
-        <p className="sub">
-          {comprovante.status === 'pendente'
-            ? 'Ele ainda está sendo processado. Confira o extrato em instantes.'
-            : 'Transferência concluída.'}
+      <div className="tela comprovante-pix">
+        <div className="selo-ok" aria-hidden="true"><Icone nome={pendente ? 'info' : 'check'} tamanho={36} espessura={2.4} /></div>
+        <h1 className="titulo centro">{pendente ? 'Pix em processamento' : 'Pix enviado'}</h1>
+        <p className="subtitulo centro">
+          {pendente ? 'Ele já está registrado e termina em instantes. Confira o extrato daqui a pouco.' : 'Transferência concluída.'}
         </p>
-        <div className="comprovante">
-          <span className="data">Valor</span>
-          <strong>{reais(comprovante.valor)}</strong>
-          <span className="data">Para a chave</span>
-          <strong>{comprovante.chave_destino}</strong>
+        <div className="valor-comprovante">{reais(comprovante.valor)}</div>
+        <dl className="cartao-dados">
+          <div><dt>Para a chave</dt><dd>{comprovante.chave_destino}</dd></div>
+          <div><dt>Quando</dt><dd>{dataHora(comprovante.criada_em)}</dd></div>
+          <div><dt>Situação</dt><dd>{pendente ? 'Em processamento' : 'Concluída'}</dd></div>
+          <div><dt>Código</dt><dd className="codigo">{comprovante.id.slice(0, 8)}</dd></div>
+        </dl>
+        <div className="espaco" />
+        <div className="botoes-empilhados">
+          <Link to="/" className="botao-principal">Voltar ao início</Link>
+          <button type="button" className="botao-secundario" onClick={outroPix}>Fazer outro Pix</button>
         </div>
-        <Link to="/" className="botao-pix">Voltar ao início</Link>
       </div>
     )
   }
 
+  const centavosDigitados = paraCentavos(valor)
+
   return (
-    <form className="pix" onSubmit={enviar}>
-      <Link to="/" className="link">← Voltar</Link>
-      <h1>Enviar Pix</h1>
-      <input
-        placeholder="Para quem? (chave Pix)"
-        aria-label="Chave Pix de destino"
-        value={chave}
-        onChange={(e) => setChave(e.target.value)}
-        maxLength={140}
-        required
-      />
-      <input
-        inputMode="decimal"
-        placeholder="Quanto? (ex.: 25,00)"
-        aria-label="Valor"
-        value={valor}
-        onChange={(e) => setValor(e.target.value)}
-        required
-      />
-      <p className="sub">Saldo disponível: {saldo === null ? '...' : reais(saldo)}</p>
-      {erro && <p role="alert">{erro}</p>}
-      <button type="submit" disabled={enviando}>{enviando ? 'Enviando...' : 'Continuar'}</button>
+    <form className="tela tela-pix" onSubmit={enviar}>
+      <div className="barra-topo"><Voltar /></div>
+      <span className="sobretitulo">Área Pix</span>
+      <h1 className="titulo">Enviar Pix</h1>
+
+      <div className="campo margem-campo">
+        <label htmlFor="chave-destino">Para quem?</label>
+        <input id="chave-destino" placeholder="Chave Pix ou código copia e cola" maxLength={600}
+          value={chave} onChange={(e) => mudarChave(e.target.value)} />
+        {lido && <p role="status" className="nota-lido">{lido}</p>}
+      </div>
+
+      {recentes.length > 0 && (
+        <>
+          <span className="rotulo-secao">Contatos recentes</span>
+          <div className="contatos">
+            {recentes.map((c) => {
+              const escolhido = chave.trim().toLowerCase() === c
+              return (
+                <button key={c} type="button" className="contato" aria-pressed={escolhido}
+                  onClick={() => { setChave(c); setLido('') }} title={c}>
+                  <span className={escolhido ? 'bolinha escolhida' : 'bolinha'}>{inicial(c)}</span>
+                  <span className="nome-contato">{apelido(c)}</span>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+
+      <div className="caixa-valor">
+        <label htmlFor="valor-pix">Quanto?</label>
+        <div className="linha-valor">
+          <span>R$</span>
+          <input id="valor-pix" inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
+        </div>
+        <div className="atalhos-valor">
+          {ATALHOS.map((c) => (
+            <button key={c} type="button" onClick={() => setValor(paraTexto(c))}>R$ {c / 100}</button>
+          ))}
+        </div>
+      </div>
+
+      {erro && <p role="alert" className="margem-topo">{erro}</p>}
+      {centavosDigitados && saldo !== null && centavosDigitados > saldo && !erro && (
+        <p className="nota margem-topo">O valor passa do seu saldo: o Pix vai ser recusado.</p>
+      )}
+
+      <div className="espaco" />
+
+      <div className="pilula-saldo">
+        <div>
+          <span>Saldo disponível</span>
+          <strong>{saldo === null ? '...' : reais(saldo)}</strong>
+        </div>
+        <button type="submit" disabled={enviando}>{enviando ? 'Enviando...' : 'Continuar'}</button>
+      </div>
     </form>
   )
 }
