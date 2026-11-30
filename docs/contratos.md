@@ -111,11 +111,19 @@ Toda resposta com uma conta traz `encerrada_em`: `null` enquanto a conta está a
 - Resposta 200: `{ "conta_id": "uuid", "saldo": 1000 }` (soma dos créditos menos soma dos débitos)
 - Erros: 401, 403, 404
 
-### GET /contas/{id}/extrato?pagina=1&limite=20
+### GET /contas/{id}/extrato?pagina=1&limite=20&tipo=credito
 - Autenticação: sim
 - Funciona também para conta encerrada
-- `pagina` a partir de 1 (padrão 1); `limite` de 1 a 100 (padrão 20)
-- Resposta 200: `{ "lancamentos": [{ "id", "tipo", "valor", "transferencia_id", "criado_em" }], "total": 0, "pagina": 1, "limite": 20, "paginas": 0 }`, do mais novo para o mais antigo
+- `pagina` a partir de 1 (padrão 1); `limite` de 1 a 100 (padrão 20); `tipo` opcional, `credito` ou `debito` (sem `tipo`, vêm todos). `total` e `paginas` contam só o que passou no filtro
+- Resposta 200: `{ "lancamentos": [{ "id", "tipo", "valor", "transferencia_id", "criado_em", "contraparte" }], "total": 0, "pagina": 1, "limite": 20, "paginas": 0 }`, do mais novo para o mais antigo
+- `contraparte`: chave Pix **atual** da outra conta do Pix (quem mandou, num crédito; quem recebeu, num débito). `null` no depósito. Sai do lançamento de tipo oposto com o mesmo `transferencia_id`, no próprio banco de Contas
+- Erros: 400 (inclui `tipo` diferente de `credito` e `debito`), 401, 403, 404
+
+### GET /contas/{id}/resumo
+- Autenticação: sim
+- Funciona também para conta encerrada
+- Somas em centavos, no fuso de Brasília: as de hoje e as de cada um dos últimos 6 meses, do mais antigo ao atual (mês sem movimento vem com zero)
+- Resposta 200: `{ "hoje": { "entradas": 0, "saidas": 0 }, "meses": [{ "mes": "2026-06", "entradas": 0, "saidas": 0 }, ...] }` (sempre 6 itens em `meses`)
 - Erros: 400, 401, 403, 404
 
 ### PATCH /contas/{id}

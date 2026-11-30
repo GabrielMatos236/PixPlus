@@ -63,6 +63,11 @@ export const esquemaPaginacao = z.object({
     .default(20),
 })
 
+// Extrato: paginação + filtro opcional por tipo (aba Entradas / Saídas do app).
+export const esquemaExtrato = esquemaPaginacao.extend({
+  tipo: z.enum(['credito', 'debito'], { error: "tipo deve ser 'credito' ou 'debito'" }).optional(),
+})
+
 // Busca interna: exatamente um dos dois, chave ou usuario_id.
 export const esquemaBuscaInterna = z
   .object({

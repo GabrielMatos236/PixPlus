@@ -96,21 +96,34 @@ export async function calcularSaldo(contaId) {
 
 // ─── Extrato ─────────────────────────────────────────────────
 
-export async function listarExtrato(contaId, pagina, limite) {
+// tipo: 'credito', 'debito' ou undefined (todos).
+// contraparte: chave Pix ATUAL da outra conta do Pix (null no depósito). Sai do
+// lançamento "irmão" (mesmo transferencia_id, tipo oposto), que está no nosso
+// próprio banco: não precisa perguntar nada a Transferências. O UNIQUE
+// (transferencia_id, tipo) garante que existe no máximo um irmão, e é o índice
+// que esse JOIN usa.
+export async function listarExtrato(contaId, pagina, limite, tipo) {
   const offset = (pagina - 1) * limite
+  const filtroTipo = tipo ?? null
 
   const [{ rows: lancamentos }, { rows: totais }] = await Promise.all([
     pool.query(
-      `SELECT id, tipo, valor, transferencia_id, criado_em
-       FROM lancamento
-       WHERE conta_id = $1
-       ORDER BY criado_em DESC, id DESC -- id desempata lançamentos do mesmo instante
+      `SELECT l.id, l.tipo, l.valor, l.transferencia_id, l.criado_em,
+              outra.chave_pix AS contraparte
+       FROM lancamento l
+       LEFT JOIN lancamento irmao
+              ON irmao.transferencia_id = l.transferencia_id AND irmao.tipo <> l.tipo
+       LEFT JOIN conta outra ON outra.id = irmao.conta_id
+       WHERE l.conta_id = $1
+         AND ($4::tipo_lancamento IS NULL OR l.tipo = $4::tipo_lancamento)
+       ORDER BY l.criado_em DESC, l.id DESC -- id desempata lançamentos do mesmo instante
        LIMIT $2 OFFSET $3`,
-      [contaId, limite, offset],
+      [contaId, limite, offset, filtroTipo],
     ),
     pool.query(
-      `SELECT COUNT(*)::int AS total FROM lancamento WHERE conta_id = $1`,
-      [contaId],
+      `SELECT COUNT(*)::int AS total FROM lancamento
+       WHERE conta_id = $1 AND ($2::tipo_lancamento IS NULL OR tipo = $2::tipo_lancamento)`,
+      [contaId, filtroTipo],
     ),
   ])
 
@@ -120,6 +133,56 @@ export async function listarExtrato(contaId, pagina, limite) {
     pagina,
     limite,
     paginas: Math.ceil(totais[0].total / limite),
+  }
+}
+
+// ─── Resumo (tela inicial e extrato do app) ──────────────────
+
+// Somas de entradas e saídas: hoje e mês a mês nos últimos 6 meses (o atual
+// incluído, mês sem movimento aparece com zero). "Hoje" e "mês" são no fuso de
+// Brasília: um Pix às 22h do dia 30 conta no dia 30, não no dia 31 do UTC.
+const FUSO = 'America/Sao_Paulo'
+
+export async function resumo(contaId) {
+  const [{ rows: meses }, { rows: [hoje] }] = await Promise.all([
+    pool.query(
+      `WITH meses AS (
+         SELECT generate_series(
+           date_trunc('month', now() AT TIME ZONE $2) - interval '5 months',
+           date_trunc('month', now() AT TIME ZONE $2),
+           interval '1 month'
+         ) AS inicio
+       )
+       SELECT to_char(m.inicio, 'YYYY-MM') AS mes,
+              COALESCE(SUM(l.valor) FILTER (WHERE l.tipo = 'credito'), 0)::bigint AS entradas,
+              COALESCE(SUM(l.valor) FILTER (WHERE l.tipo = 'debito'), 0)::bigint AS saidas
+       FROM meses m
+       LEFT JOIN lancamento l
+              ON l.conta_id = $1
+             AND l.criado_em >= m.inicio AT TIME ZONE $2
+             AND l.criado_em < (m.inicio + interval '1 month') AT TIME ZONE $2
+       GROUP BY m.inicio
+       ORDER BY m.inicio`,
+      [contaId, FUSO],
+    ),
+    pool.query(
+      `SELECT COALESCE(SUM(valor) FILTER (WHERE tipo = 'credito'), 0)::bigint AS entradas,
+              COALESCE(SUM(valor) FILTER (WHERE tipo = 'debito'), 0)::bigint AS saidas
+       FROM lancamento
+       WHERE conta_id = $1
+         AND criado_em >= date_trunc('day', now() AT TIME ZONE $2) AT TIME ZONE $2`,
+      [contaId, FUSO],
+    ),
+  ])
+
+  const numeros = ({ entradas, saidas }) => ({
+    entradas: parseInt(entradas, 10),
+    saidas: parseInt(saidas, 10),
+  })
+
+  return {
+    hoje: numeros(hoje),
+    meses: meses.map((m) => ({ mes: m.mes, ...numeros(m) })),
   }
 }
 

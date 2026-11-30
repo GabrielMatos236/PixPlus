@@ -20,6 +20,8 @@ export function mensagemFirebase(err) {
     'auth/operation-not-allowed': 'Esse tipo de login não está ligado no Firebase',
     'auth/unauthorized-domain': 'Este endereço não está liberado no Firebase',
     'auth/invalid-api-key': 'Firebase sem configuração: falta o front/.env.local',
+    'auth/missing-email': 'Digite seu e-mail',
+    'auth/missing-password': 'Digite sua senha',
   }
   return mensagens[err.code] ?? err.message
 }

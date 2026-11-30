@@ -5,7 +5,7 @@ import { ErroHttp } from '../erros.js'
 import {
   esquemaCriarConta,
   esquemaDeposito,
-  esquemaPaginacao,
+  esquemaExtrato,
   esquemaBuscaInterna,
   esquemaMovimentacao,
   esquemaAtualizarChave,
@@ -19,6 +19,7 @@ import {
   depositar,
   calcularSaldo,
   listarExtrato,
+  resumo,
   verificacao,
   executarMovimentacao,
   atualizarChavePix,
@@ -125,9 +126,16 @@ rotasContas.get('/contas/:id/saldo', async (req, res) => {
 rotasContas.get('/contas/:id/extrato', async (req, res) => {
   const conta = await contaDoUsuario(req)
 
-  const { pagina, limite } = validar(esquemaPaginacao, req.query)
-  const extrato = await listarExtrato(conta.id, pagina, limite)
+  const { pagina, limite, tipo } = validar(esquemaExtrato, req.query)
+  const extrato = await listarExtrato(conta.id, pagina, limite, tipo)
   res.json(extrato)
+})
+
+// Somas para a tela inicial ("+ R$ 150,00 hoje") e para o extrato (entradas e
+// saídas do mês, gráfico dos últimos 6 meses). Funciona também para conta encerrada.
+rotasContas.get('/contas/:id/resumo', async (req, res) => {
+  const conta = await contaDoUsuario(req)
+  res.json(await resumo(conta.id))
 })
 
 rotasContas.patch('/contas/:id', async (req, res) => {
