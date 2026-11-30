@@ -480,3 +480,14 @@ button[type='submit']:hover { background: var(--zync-ouro-claro); }
 .bolinha-pulsando { width: 10px; height: 10px; border-radius: 50%; background: var(--zync-ouro); animation: zyncAura 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .bolinha-pulsando { animation: none; } }
 
+/* Telas com a barra de navegação embaixo (Extrato, Perfil): o fim do conteúdo
+   não pode ficar escondido atrás dela (68 px de barra + 28 px de margem) */
+.com-barra { padding-bottom: 104px; }
+/* Perfil com a barra: tudo, até o "Sair da conta", aparece sem rolar num celular de 844 px */
+.com-barra .quem-sou { margin-top: 8px; }
+.com-barra .avatar-grande { width: 72px; height: 72px; font-size: 28px; margin-bottom: 8px; }
+.com-barra .cartao-dados { margin-top: 16px; }
+.com-barra .menu-perfil { margin-top: 12px; }
+.com-barra .item-menu { height: 52px; }
+.com-barra .botao-sair { margin-top: 16px; }
+

@@ -7,6 +7,7 @@ import { inicial, mesAno } from '../formatar'
 import { mensagemFirebase } from '../entrada'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
+import BarraNavegacao from '../componentes/BarraNavegacao'
 
 function ItemMenu({ para, icone, children, onClick, perigo }) {
   const conteudo = (
@@ -42,7 +43,7 @@ export default function Perfil() {
   if (erroSessao) return <p role="alert">{erroSessao}</p>
 
   return (
-    <div className="tela">
+    <div className="tela com-barra">
       <div className="barra-topo">
         <Voltar />
         <span className="titulo-barra">Meu perfil</span>
@@ -74,11 +75,12 @@ export default function Perfil() {
       {aviso && <p role="status" className="margem-topo">{aviso}</p>}
       {erro && <p role="alert" className="margem-topo">{erro}</p>}
 
-      <div className="espaco" />
       <button type="button" className="botao-sair" onClick={sair}>
         <Icone nome="sair" tamanho={18} />
         Sair da conta
       </button>
+
+      <BarraNavegacao />
     </div>
   )
 }

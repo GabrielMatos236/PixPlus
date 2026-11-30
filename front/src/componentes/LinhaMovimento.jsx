@@ -9,7 +9,7 @@ export default function LinhaMovimento({ lancamento: l, destaque = false, soHora
   return (
     <li className="movimento">
       <span className={destaque ? 'inicial dourada' : 'inicial'} aria-hidden="true">
-        {l.contraparte ? inicial(nome) : '+'}
+        {l.transferencia_id ? inicial(nome) : '+'}
       </span>
       <div className="texto-movimento">
         <span className="nome">{nome}</span>

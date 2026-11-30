@@ -6,6 +6,7 @@ import { reais, diaRelativo, descricao } from '../formatar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 import LinhaMovimento from '../componentes/LinhaMovimento'
+import BarraNavegacao from '../componentes/BarraNavegacao'
 
 const FILTROS = [
   { id: '', rotulo: 'Tudo' },
@@ -113,7 +114,7 @@ export default function Extrato() {
   const maiorSaida = Math.max(1, ...(resumo?.meses.map((m) => m.saidas) ?? [0]))
 
   return (
-    <div className="tela">
+    <div className="tela com-barra">
       <div className="barra-topo">
         <Voltar />
         <button type="button" className="botao-icone dourado" onClick={baixar} disabled={baixando} aria-label="Baixar extrato (planilha)">
@@ -182,6 +183,8 @@ export default function Extrato() {
           {buscando ? 'Carregando...' : 'Carregar mais'}
         </button>
       )}
+
+      <BarraNavegacao />
     </div>
   )
 }

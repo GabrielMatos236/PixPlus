@@ -42,20 +42,20 @@ export default function Inicio() {
   const [erro, setErro] = useState('')
   const avisosVistos = useRef(null) // ids já vistos; null = ainda não carregou a primeira vez
 
+  // Saldo, extrato e resumo vêm separados: se um falhar, os outros aparecem do
+  // mesmo jeito. O resumo só alimenta o "+ R$ X hoje", então erro nele não aparece.
   const carregarConta = useCallback(async (c) => {
-    try {
-      const [s, e, r] = await Promise.all([
-        chamar(`/contas/${c.id}/saldo`),
-        chamar(`/contas/${c.id}/extrato?limite=4`),
-        chamar(`/contas/${c.id}/resumo`),
-      ])
-      setSaldo(s.saldo)
-      setLancamentos(e.lancamentos)
-      setHoje(r.hoje)
-    } catch (err) {
-      if (err.status === 401) sair()
-      else setErro(err.message)
-    }
+    const [s, e, r] = await Promise.allSettled([
+      chamar(`/contas/${c.id}/saldo`),
+      chamar(`/contas/${c.id}/extrato?limite=4`),
+      chamar(`/contas/${c.id}/resumo`),
+    ])
+    if ([s, e, r].some((x) => x.status === 'rejected' && x.reason.status === 401)) return sair()
+    if (s.status === 'fulfilled') setSaldo(s.value.saldo)
+    if (e.status === 'fulfilled') setLancamentos(e.value.lancamentos)
+    if (r.status === 'fulfilled') setHoje(r.value.hoje)
+    const falha = [s, e].find((x) => x.status === 'rejected')
+    setErro(falha ? falha.reason.message : '')
   }, [sair])
 
   // O aviso chega uns segundos depois do Pix (outbox → worker → Notificações),
@@ -135,7 +135,7 @@ export default function Inicio() {
             <Icone nome={mostrar ? 'olho' : 'olhoFechado'} tamanho={22} />
           </button>
         </div>
-        <div className="valor-saldo">{saldo === null ? '...' : mostrar ? reais(saldo) : 'R$ ••••••'}</div>
+        <div className="valor-saldo">{saldo === null ? 'R$ —' : mostrar ? reais(saldo) : 'R$ ••••••'}</div>
         <div className="linha rodape-cartao">
           <span className="chave-cartao">Chave {conta.chave_pix}</span>
           {hoje?.entradas > 0 && mostrar && <span className="pilula-hoje">+ {reais(hoje.entradas)} hoje</span>}

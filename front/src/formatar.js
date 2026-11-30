@@ -45,7 +45,8 @@ export function descricao(l) {
 }
 
 // Quem aparece na linha: a chave da outra conta, ou "Depósito"
-export const nomeDoLancamento = (l) => l.contraparte ?? 'Depósito'
+// (sem contraparte num Pix: o Contas ainda é a versão antiga, sem esse campo)
+export const nomeDoLancamento = (l) => l.contraparte ?? (l.transferencia_id ? 'Pix' : 'Depósito')
 
 export const inicial = (texto) => (texto?.trim()?.[0] ?? '?').toUpperCase()
 
