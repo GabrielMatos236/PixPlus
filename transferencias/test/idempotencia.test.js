@@ -160,8 +160,9 @@ test('repetir um Pix que ficou pendente: 202 com a transferência, sem mexer no 
   contas.estado.movimentacaoForaDoAr = false
   const repeticao = await pix(corpo, chave)
 
-  assert.equal(primeira.status, 503)
+  assert.equal(primeira.status, 202)
   assert.equal(repeticao.status, 202)
+  assert.equal(repeticao.body.id, primeira.body.id) // o mesmo Pix, não um novo
   assert.equal(repeticao.body.status, 'pendente')
   assert.deepEqual(contas.movimentacoes, []) // a rotina de pendentes é quem termina esse
   assert.equal(maria.saldo, 10000)

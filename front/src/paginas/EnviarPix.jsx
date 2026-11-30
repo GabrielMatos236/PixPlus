@@ -12,7 +12,7 @@ export default function EnviarPix() {
   const [enviando, setEnviando] = useState(false)
   const [comprovante, setComprovante] = useState(null)
   // Idempotency-Key do Pix que está sendo tentado: { chave, destino, centavos }.
-  // Se a pessoa tentar de novo o MESMO Pix depois de um erro de rede ou 503,
+  // Se a pessoa tentar de novo o MESMO Pix depois de um erro de rede ou 5xx,
   // vai a mesma chave, e o back não cobra duas vezes. Mudou o destino ou o
   // valor, é outro Pix: chave nova.
   const tentativa = useRef(null)
@@ -61,11 +61,17 @@ export default function EnviarPix() {
       setComprovante(t)
     } catch (err) {
       if (err.status === 401) return sair()
-      // Sem resposta (rede caiu) ou 5xx: não dá pra saber se o Pix passou.
-      // Guarda a chave: tentando de novo, o back devolve o resultado do original.
-      const resultadoIncerto = !err.status || err.status >= 500
-      if (resultadoIncerto) {
-        setErro('Não deu para confirmar o Pix. Tente de novo: se ele já tiver passado, você não será cobrado duas vezes.')
+      if (err.status === 503) {
+        // 503 só vem ANTES de o Pix existir (Contas fora do ar ao buscar as
+        // contas): nada foi gravado nem cobrado. Se Contas cai no meio do Pix,
+        // o back responde 202 e cai no comprovante "em processamento".
+        setErro('O serviço está fora do ar agora e nada foi cobrado. Tente de novo em instantes.')
+      } else if (!err.status || err.status >= 500) {
+        // Sem resposta (rede caiu) ou outro 5xx: não dá pra saber se o Pix passou.
+        // Guarda a chave: repetindo o MESMO Pix, o back devolve o resultado do original.
+        // Se a pessoa mudar o valor ou a chave, é um Pix novo, e o antigo pode ter
+        // passado: por isso o pedido de conferir o extrato antes.
+        setErro('Não deu para confirmar o Pix. Confira o extrato antes de tentar de novo. Repetindo o mesmo Pix, você não é cobrado duas vezes.')
       } else {
         // 400, 404, 422: resposta definitiva. A próxima tentativa é um Pix novo.
         tentativa.current = null

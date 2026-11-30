@@ -189,15 +189,15 @@ Transferência, como o cliente vê (ids de conta e de usuário ficam de fora):
   - `valor`: inteiro maior que zero, no máximo 100000000 (R$ 1.000.000,00)
 - Passo a passo: se a chave já foi usada por este usuário, responde como repetição (abaixo) sem chamar Contas. Senão, acha a conta de quem está logado (`GET /interno/contas?usuario_id=`) e a da chave (`?chave=`), grava a transferência como `pendente`, chama `POST /interno/movimentacoes` de Contas e grava `concluida` ou `falhou`. Quando conclui, grava o evento `transferencia.concluida` na outbox na mesma transação
 - Resposta 201: a transferência, com `status: "concluida"`
-- Resposta 202: a transferência, com `status: "pendente"`. Só acontece na repetição: o Pix original ainda está rodando ou ficou pendente porque Contas caiu no meio. O dinheiro não é mexido de novo; o cliente pode consultar `GET /transferencias/{id}` depois
+- Resposta 202: a transferência, com `status: "pendente"`. Acontece quando Contas não respondeu à movimentação (fora do ar ou lento demais nas 3 tentativas): o Pix já está gravado e a rotina de pendentes termina ele (pode ser que Contas até tenha movido o dinheiro e só demorado a responder). Também na repetição de um Pix que ainda está pendente, sem mexer no dinheiro de novo. O cliente pode consultar `GET /transferencias/{id}` depois
 - Repetição (mesma chave, mesmo destino, mesmo valor): devolve a resposta do Pix original. Concluído → 201 com a mesma transferência (mesmo `id`); falhou → o mesmo 422 com o mesmo motivo; pendente → 202. Contas não é chamado de novo, então a repetição funciona mesmo com Contas fora do ar. Pedidos simultâneos com a mesma chave movem o dinheiro uma vez só (UNIQUE em `usuario_origem, chave_idempotencia`)
 - Erros:
   - 400: dados inválidos, `o cabeçalho Idempotency-Key é obrigatório` ou `o cabeçalho Idempotency-Key deve ser um UUID`
   - 401
   - 404: `chave pix não encontrada`
   - 422: `você ainda não tem conta`, `não dá para mandar Pix para a própria conta` (nada gravado), `saldo insuficiente` (gravada como `falhou`) ou `esta Idempotency-Key já foi usada em outro Pix` (mesma chave com outro destino ou outro valor; nada é feito)
-  - 503: `serviço de contas indisponível`. Se Contas caiu antes da movimentação, nada é gravado; se caiu durante, a transferência fica `pendente`
-- Novas tentativas: cada chamada a Contas tem limite de 2 s e até 3 tentativas quando Contas não responde (fora do ar, timeout ou 5xx), com espera de 200 ms e depois 400 ms. Só depois da 3ª falha vem o 503
+  - 503: `serviço de contas indisponível`. Só quando Contas não responde **antes** da movimentação (ao buscar as contas): nada é gravado e nenhum dinheiro é mexido, então dá para tentar de novo. Se Contas cai **durante** a movimentação, a resposta é 202 (acima)
+- Novas tentativas: cada chamada a Contas tem limite de 2 s e até 3 tentativas quando Contas não responde (fora do ar, timeout ou 5xx), com espera de 200 ms e depois 400 ms. Só depois da 3ª falha vem o 503 (antes da movimentação) ou o 202 (na movimentação)
 - Rotina de pendentes: a cada minuto, cada réplica de Transferências pega até 50 transferências `pendente` paradas há mais de 1 minuto (`FOR UPDATE SKIP LOCKED`, então duas réplicas nunca pegam a mesma) e chama a movimentação de novo com o mesmo `transferencia_id`. Contas confirmou → `concluida` e o evento vai para a outbox; Contas recusou → `falhou` com o motivo; Contas ainda fora do ar → continua `pendente` e volta 1 minuto depois
 - O que Transferências espera de `POST /interno/movimentacoes` ao repetir um `transferencia_id` que já foi lançado: 200 ou 201, sem lançar de novo. Por isso as novas tentativas e a rotina só podem entrar depois que a movimentação de Contas for idempotente
 
