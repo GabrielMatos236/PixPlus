@@ -8,7 +8,7 @@ import { ErroHttp } from '../erros.js'
 // e se o token é deste projeto. Para isso só precisa do id do projeto: nenhuma
 // chave secreta fica no nosso servidor.
 //
-// Devolve só o que o Auth usa: { uid, email, nome }.
+// Devolve só o que o Auth usa: { uid, email, nome, emailVerificado }.
 // Nos testes, este verificador é trocado por um falso (criarApp({ verificarTokenFirebase })).
 
 // O firebase-admin devolve o mesmo código (auth/argument-error) para token ruim e para
@@ -47,6 +47,9 @@ export function criarVerificadorFirebase(projectId) {
       uid: token.uid,
       email: token.email?.trim().toLowerCase(), // a tabela só aceita e-mail em minúsculas
       nome: token.name, // vem no login com Google; no e-mail e senha costuma não vir
+      // true só depois que a pessoa clicou no link que o Firebase mandou por e-mail.
+      // Vem dentro do token assinado, então o front não consegue mentir sobre isso.
+      emailVerificado: token.email_verified === true,
     }
   }
 }

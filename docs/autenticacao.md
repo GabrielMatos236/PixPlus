@@ -107,6 +107,7 @@ const token = jwt.sign({ sub: 'id-de-um-usuario' }, process.env.JWT_SECRET, { ex
 | Sem cabeçalho ou sem `Bearer` | 401 | `{ "erro": "token ausente" }` |
 | Assinatura errada, token adulterado, `alg: none` | 401 | `{ "erro": "token inválido" }` |
 | Token vencido | 401 | `{ "erro": "token expirado" }` |
+| Assinatura certa, mas `sub` que não é UUID (não saiu do Auth) | 401 | `{ "erro": "token inválido" }` |
 
 ## CORS
 

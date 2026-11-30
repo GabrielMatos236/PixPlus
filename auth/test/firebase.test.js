@@ -18,11 +18,14 @@ const { criarVerificadorFirebase } = await import('../src/firebase/verificador.j
 // Firebase de mentira: cada "token" é só o nome de uma pessoa da lista.
 // O de verdade confere assinatura e validade com as chaves do Google.
 const contasFirebase = {
-  'token-maria-google': { uid: 'uid-maria', email: 'maria@gmail.com', nome: 'Maria Silva' },
-  'token-ana-email': { uid: 'uid-ana', email: 'ana@teste.com', nome: undefined },
-  'token-nome-curto': { uid: 'uid-x', email: 'x@teste.com', nome: 'X' },
-  'token-sem-email': { uid: 'uid-sem-email', email: undefined, nome: 'Sem Email' },
-  'token-gabriel': { uid: 'uid-gabriel', email: 'gabriel@teste.com', nome: 'Gabriel' },
+  'token-maria-google': { uid: 'uid-maria', email: 'maria@gmail.com', nome: 'Maria Silva', emailVerificado: true },
+  'token-ana-email': { uid: 'uid-ana', email: 'ana@teste.com', nome: undefined, emailVerificado: true },
+  'token-nome-curto': { uid: 'uid-x', email: 'x@teste.com', nome: 'X', emailVerificado: true },
+  'token-sem-email': { uid: 'uid-sem-email', email: undefined, nome: 'Sem Email', emailVerificado: false },
+  'token-gabriel': { uid: 'uid-gabriel', email: 'gabriel@teste.com', nome: 'Gabriel', emailVerificado: true },
+  // Mesma pessoa antes e depois de clicar no link do e-mail (o uid não muda)
+  'token-joao-sem-confirmar': { uid: 'uid-joao', email: 'joao@teste.com', nome: undefined, emailVerificado: false },
+  'token-joao-confirmado': { uid: 'uid-joao', email: 'joao@teste.com', nome: undefined, emailVerificado: true },
 }
 async function verificadorFalso(idToken) {
   const conta = contasFirebase[idToken]
@@ -241,4 +244,32 @@ test('o verificador de verdade recusa token malformado com 401, sem internet', a
   const verificar = criarVerificadorFirebase('demo-pixplus')
 
   await assert.rejects(verificar('isto-nao-e-um-jwt'), (erro) => erro.status === 401)
+})
+
+// ─── E-mail confirmado (QA 26/11: o back não conferia email_verified) ─────────
+
+test('cadastro com e-mail ainda não confirmado: cria o usuário, mas responde 201 sem token', async () => {
+  const resposta = await entrar({ idToken: 'token-joao-sem-confirmar', nome: 'João Souza', cpf: CPF_1 })
+
+  assert.equal(resposta.status, 201)
+  assert.equal(resposta.body.token, null)
+  assert.equal((await usuarios()).length, 1)
+})
+
+test('login antes de confirmar o e-mail: 403, sem token', async () => {
+  await entrar({ idToken: 'token-joao-sem-confirmar', nome: 'João Souza', cpf: CPF_1 })
+  const resposta = await entrar({ idToken: 'token-joao-sem-confirmar' })
+
+  assert.equal(resposta.status, 403)
+  assert.equal(resposta.body.erro, 'confirme seu e-mail antes de entrar')
+  assert.equal(resposta.body.token, undefined)
+})
+
+test('depois de confirmar o e-mail: 200 com o JWT do mesmo usuário', async () => {
+  await entrar({ idToken: 'token-joao-sem-confirmar', nome: 'João Souza', cpf: CPF_1 })
+  const resposta = await entrar({ idToken: 'token-joao-confirmado' })
+
+  assert.equal(resposta.status, 200)
+  const { sub } = jwt.verify(resposta.body.token, config.JWT_SECRET)
+  assert.equal(sub, (await usuarios())[0].id)
 })
