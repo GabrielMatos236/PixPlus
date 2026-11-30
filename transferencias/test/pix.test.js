@@ -159,12 +159,14 @@ test('Contas fora do ar antes de tudo: 503 e nada gravado', async () => {
   assert.deepEqual(await transferenciasGravadas(), [])
 })
 
-test('Contas cai na movimentação: 503 e a transferência fica pendente', async () => {
+test('Contas cai na movimentação: 202 com a transferência pendente (a rotina termina depois)', async () => {
   contas.estado.movimentacaoForaDoAr = true
 
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 100 })
 
-  assert.equal(resposta.status, 503)
+  assert.equal(resposta.status, 202)
+  assert.equal(resposta.body.status, 'pendente')
+  assert.ok(resposta.body.id)
   assert.deepEqual(await transferenciasGravadas(), [{ status: 'pendente', motivo_falha: null }])
   assert.deepEqual(await eventosNaOutbox(), [])
 })

@@ -79,12 +79,13 @@ test('a movimentação falha 2 vezes e passa na 3ª: o Pix conclui com um débit
   assert.equal(maria.saldo, 9900)
 })
 
-test('Contas fora do ar nas 3 tentativas da movimentação: 503 e a transferência fica pendente', async () => {
+test('Contas fora do ar nas 3 tentativas da movimentação: 202 e a transferência fica pendente', async () => {
   contas.estado.movimentacaoForaDoAr = true
 
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 100 })
 
-  assert.equal(resposta.status, 503)
+  assert.equal(resposta.status, 202)
+  assert.equal(resposta.body.status, 'pendente')
   assert.deepEqual(await statusGravados(), ['pendente'])
   assert.equal(maria.saldo, 10000)
 })
@@ -105,4 +106,21 @@ test('Contas moveu o dinheiro mas passou dos 2 s: a nova tentativa só confirma,
   assert.equal(maria.saldo, 7500) // debitado uma vez só
   assert.equal(joao.saldo, 2500)
   assert.equal(contas.movimentacoes.length, 2) // a original e a repetição
+})
+
+test('Contas move o dinheiro mas demora nas 3 tentativas: 202 pendente, não 503 (o Pix existe)', async () => {
+  // O caso do teste de queda de réplica: Contas sob carga faz o trabalho e
+  // responde tarde demais. Antes o cliente via 503 "indisponível" com o
+  // dinheiro já debitado; agora vê "Pix em processamento" e a rotina conclui.
+  // Toda chamada demora 2,3 s (passa do limite de 2 s). A 1ª move o dinheiro
+  // depois que o cliente já desistiu; as outras só confirmam, também tarde.
+  contas.estado.aoMovimentar = () => new Promise((resolve) => setTimeout(resolve, 2300))
+
+  const resposta = await pix({ chave_destino: 'joao@pix', valor: 2500 })
+
+  assert.equal(resposta.status, 202)
+  assert.equal(resposta.body.status, 'pendente')
+  assert.deepEqual(await statusGravados(), ['pendente'])
+  await new Promise((resolve) => setTimeout(resolve, 500)) // a 3ª chamada termina em Contas
+  assert.equal(maria.saldo, 7500) // debitado uma vez só, apesar das 3 tentativas
 })

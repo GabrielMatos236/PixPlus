@@ -37,7 +37,6 @@ function paraResposta(t) {
 // Etapa 3: o cabeçalho Idempotency-Key é obrigatório. O cliente gera uma chave
 // por Pix e, se precisar repetir aquele Pix, manda a MESMA chave. A repetição
 // devolve a transferência original e nunca mexe no dinheiro de novo.
-// (As novas tentativas e a rotina de pendentes vêm em outro PR.)
 rotasTransferencias.post('/transferencias', async (req, res) => {
   const chaveIdempotencia = lerChaveIdempotencia(req)
   const pedido = validar(esquemaPix, req.body)
@@ -77,14 +76,24 @@ rotasTransferencias.post('/transferencias', async (req, res) => {
     return responderRepeticao(res, outra, pedido)
   }
 
-  // 3. Contas faz o débito e o crédito. Se Contas cair agora, o erro 503
-  //    sobe e a transferência fica pendente.
-  const resultado = await movimentar({
-    transferenciaId: transferencia.id,
-    contaOrigem: origem.id,
-    contaDestino: destino.id,
-    valor: pedido.valor,
-  })
+  // 3. Contas faz o débito e o crédito. Se Contas não responder (fora do ar
+  //    ou lento demais nas 3 tentativas), a resposta é 202 com a transferência
+  //    pendente, e não 503: daqui em diante o Pix já existe, e a rotina de
+  //    pendentes termina ele. Pode até ser que Contas tenha movido o dinheiro e
+  //    só demorado a responder. Um 503 faria a pessoa achar que nada aconteceu.
+  let resultado
+  try {
+    resultado = await movimentar({
+      transferenciaId: transferencia.id,
+      contaOrigem: origem.id,
+      contaDestino: destino.id,
+      valor: pedido.valor,
+    })
+  } catch (erro) {
+    if (!(erro instanceof ErroHttp) || erro.status !== 503) throw erro
+    // Relê: a rotina de pendentes pode ter terminado este Pix nesse meio-tempo.
+    return responderComStatus(res, await buscarPorId(transferencia.id))
+  }
 
   // 4. Grava o resultado. concluir e falhar devolvem null se a transferência
   //    já saiu de pendente (a rotina de pendentes chegou antes). Nesse caso
