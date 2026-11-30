@@ -46,14 +46,36 @@ export async function buscarContaInterna({ chave, usuarioId }) {
 
 // ─── Lançamentos ─────────────────────────────────────────────
 
-export async function criarLancamento(contaId, tipo, valor, transferenciaId = null) {
-  const { rows } = await pool.query(
-    `INSERT INTO lancamento (conta_id, tipo, valor, transferencia_id)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, conta_id, tipo, valor, transferencia_id, criado_em`,
-    [contaId, tipo, valor, transferenciaId],
-  )
-  return rows[0]
+// Depósito: confere encerrada_em e insere na MESMA transação, com a conta travada
+// em FOR KEY SHARE. Sem isso, um depósito que passou pela conferência da rota
+// enquanto um DELETE corria entrava numa conta já encerrada (e o dinheiro ficava preso).
+// FOR KEY SHARE conflita com o FOR UPDATE do encerramento: se os dois chegam juntos,
+// um espera o outro terminar e relê a linha.
+export async function depositar(contaId, valor) {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const { rows: [conta] } = await client.query(
+      'SELECT encerrada_em FROM conta WHERE id = $1 FOR KEY SHARE',
+      [contaId],
+    )
+    if (!conta) throw new ErroHttp(404, 'conta não encontrada')
+    if (conta.encerrada_em) throw new ErroHttp(422, 'conta encerrada')
+
+    const { rows: [lancamento] } = await client.query(
+      `INSERT INTO lancamento (conta_id, tipo, valor)
+       VALUES ($1, 'credito', $2)
+       RETURNING id, conta_id, tipo, valor, transferencia_id, criado_em`,
+      [contaId, valor],
+    )
+    await client.query('COMMIT')
+    return lancamento
+  } catch (erro) {
+    await client.query('ROLLBACK')
+    throw erro
+  } finally {
+    client.release()
+  }
 }
 
 // ─── Saldo ───────────────────────────────────────────────────
@@ -161,7 +183,10 @@ export async function executarMovimentacao(transferenciaId, contaOrigem, contaDe
     // FOR NO KEY UPDATE não conflita, mas continua barrando outro débito da mesma conta.
     // Funciona no READ COMMITTED padrão: o SUM abaixo é outro comando, então
     // ele já enxerga o que foi commitado enquanto este Pix esperava o lock.
-    await client.query('SELECT id FROM conta WHERE id = $1 FOR NO KEY UPDATE', [contaOrigem])
+    const { rows: [origem] } = await client.query(
+      'SELECT encerrada_em FROM conta WHERE id = $1 FOR NO KEY UPDATE',
+      [contaOrigem],
+    )
 
     // ── Idempotência: se já processou essa transferência, devolve o resultado ──
     // Fica DEPOIS do lock, não antes. Duas chamadas com o mesmo transferencia_id
@@ -183,6 +208,20 @@ export async function executarMovimentacao(transferenciaId, contaOrigem, contaDe
       await client.query('COMMIT')
       return { transferencia_id: transferenciaId, saldo_origem: parseInt(saldo, 10) }
     }
+
+    // Conta encerrada não manda nem recebe Pix. A origem já está travada acima.
+    // O destino leva FOR KEY SHARE (o mesmo lock que a FK do INSERT pegaria), que
+    // espera um DELETE /contas/{id} em andamento (FOR UPDATE) e relê encerrada_em
+    // depois dele. Fica depois da idempotência: repetir um Pix que já foi lançado
+    // continua devolvendo o resultado original, mesmo que a conta tenha sido
+    // encerrada depois. FOR KEY SHARE não conflita com o FOR NO KEY UPDATE de
+    // outro Pix, então o Pix cruzado continua sem deadlock.
+    const { rows: [destino] } = await client.query(
+      'SELECT encerrada_em FROM conta WHERE id = $1 FOR KEY SHARE',
+      [contaDestino],
+    )
+    if (origem.encerrada_em) throw new ErroHttp(422, 'conta de origem encerrada')
+    if (destino.encerrada_em) throw new ErroHttp(422, 'conta de destino encerrada')
 
     const { rows: [{ saldo }] } = await client.query(
       `SELECT COALESCE(SUM(CASE WHEN tipo = 'credito' THEN valor ELSE -valor END), 0) AS saldo
@@ -219,11 +258,41 @@ export async function atualizarChavePix(contaId, novaChave) {
   return rows[0]
 }
 
+// Encerramento: FOR UPDATE na conta, e só DEPOIS confere o saldo. FOR UPDATE
+// conflita com o FOR KEY SHARE de depósitos e créditos de Pix: quem já estava
+// gravando termina antes (e o saldo abaixo já enxerga esse lançamento), e quem
+// chega depois espera o COMMIT e vê encerrada_em preenchida.
 export async function encerrarConta(contaId) {
-  const { rows } = await pool.query(
-    `UPDATE conta SET encerrada_em = NOW() WHERE id = $1
-     RETURNING id, usuario_id, chave_pix, criada_em, encerrada_em`,
-    [contaId],
-  )
-  return rows[0]
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const { rows: [conta] } = await client.query(
+      'SELECT encerrada_em FROM conta WHERE id = $1 FOR UPDATE',
+      [contaId],
+    )
+    if (!conta) throw new ErroHttp(404, 'conta não encontrada')
+    if (conta.encerrada_em) throw new ErroHttp(422, 'conta encerrada')
+
+    const { rows: [{ saldo }] } = await client.query(
+      `SELECT COALESCE(SUM(CASE WHEN tipo = 'credito' THEN valor ELSE -valor END), 0) AS saldo
+       FROM lancamento WHERE conta_id = $1`,
+      [contaId],
+    )
+    if (parseInt(saldo, 10) !== 0) {
+      throw new ErroHttp(422, 'conta só pode ser encerrada com saldo zero')
+    }
+
+    const { rows } = await client.query(
+      `UPDATE conta SET encerrada_em = NOW() WHERE id = $1
+       RETURNING id, usuario_id, chave_pix, criada_em, encerrada_em`,
+      [contaId],
+    )
+    await client.query('COMMIT')
+    return rows[0]
+  } catch (erro) {
+    await client.query('ROLLBACK')
+    throw erro
+  } finally {
+    client.release()
+  }
 }
