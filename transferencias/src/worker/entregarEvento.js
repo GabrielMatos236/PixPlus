@@ -20,6 +20,11 @@ export async function entregarEvento(evento, urlNotificacoes) {
   await resposta.body?.cancel()
 
   if (!entregue) {
-    throw new Error(`Notificações respondeu HTTP ${status}`)
+    const erro = new Error(`Notificações respondeu HTTP ${status}`)
+    // 4xx: Notificações recebeu e RECUSOU o evento (formato errado). Repetir não
+    // resolve. 5xx (e erro de rede ou timeout, que nem chegam aqui: o fetch já
+    // lança antes) é Notificações fora do ar: o evento tem que esperar ela voltar.
+    erro.recusado = status >= 400 && status < 500
+    throw erro
   }
 }

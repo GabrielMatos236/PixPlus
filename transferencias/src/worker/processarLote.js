@@ -31,8 +31,13 @@ export async function processarLote(urlNotificacoes) {
 
       if (falhaEntrega) {
         const tentativas = evento.tentativas + 1
-        const esperaSegundos = 2 ** evento.tentativas
-        const status = tentativas >= 10 ? 'erro' : 'pendente'
+        // Espera dobra a cada falha (1 s, 2 s, 4 s...), mas no máximo 60 s:
+        // Notificações que volta depois de muito tempo fora recebe os avisos em até 1 minuto.
+        const esperaSegundos = Math.min(2 ** evento.tentativas, 60)
+        // Só desiste (status 'erro') de evento que Notificações RECUSOU (4xx).
+        // Fora do ar (rede, timeout, 5xx) continua pendente pelo tempo que for:
+        // é o que a etapa 4 pede ("ao subir de novo, todos os avisos chegam").
+        const status = falhaEntrega.recusado && tentativas >= 10 ? 'erro' : 'pendente'
         const mensagem = String(
           falhaEntrega.message || falhaEntrega,
         ).slice(0, 1000)
