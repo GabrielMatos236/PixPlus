@@ -12,7 +12,7 @@ if (!nomeBanco.endsWith('_test')) {
   process.exit(1)
 }
 
-// import dinamico de proposito, so carrega o app (e conecta no banco) dps de passar pela trava
+// import dinamico de proposito, so carrega o app, e conecta no banco, dps de passar pela trava
 const { criarApp } = await import('../src/app.js')
 const { pool } = await import('../src/db.js')
 const { config } = await import('../src/config.js')
@@ -24,7 +24,7 @@ before(async () => {
   await pool.query('SELECT 1')
 })
 
-// zera a tabela antes de cada teste, assim um teste n atrapalha o outro
+// zera a tabela antes de cada teste, pra um não atrapalhar o outro
 beforeEach(async () => {
   await pool.query('TRUNCATE usuario')
   await request(app).post('/auth/cadastro').send(usuario)

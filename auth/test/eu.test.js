@@ -1,4 +1,4 @@
-// testes do GET /auth/eu e da validação do jwt (token faltando, falso, vencido, adulterado...)
+// testes do GET /auth/eu e da validação do jwt _> token faltando, falso, vencido ou adulterado
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -11,7 +11,7 @@ if (!nomeBanco.endsWith('_test')) {
   process.exit(1)
 }
 
-// import dinamico de proposito, so carrega o app (e conecta no banco) dps de passar pela trava
+// so carrega o app, e conecta no banco dps de passar pela trava
 const { criarApp } = await import('../src/app.js')
 const { pool } = await import('../src/db.js')
 const { config } = await import('../src/config.js')
@@ -24,7 +24,7 @@ before(async () => {
   await pool.query('SELECT 1')
 })
 
-// antes de cada teste limpa a tabela, cadastra e faz login pra ter um token valido na mão
+// antes de cada teste limpa a tabela cadastra e faz login pra ter um token valido na mão
 beforeEach(async () => {
   await pool.query('TRUNCATE usuario')
   await request(app).post('/auth/cadastro').send(usuario)
@@ -70,7 +70,7 @@ test('token assinado com outro segredo devolve 401', async () => {
   assert.equal(resposta.body.erro, 'token inválido')
 })
 
-// pega um token valido e troca so o meio (o conteudo), ai a assinatura antiga n bate mais
+// pega um token valido e troca so o meio ai a assinatura antiga n bate mais
 test('token adulterado (conteúdo trocado, assinatura antiga) devolve 401', async () => {
   const [cabecalho, , assinatura] = token.split('.')
   const conteudoFalso = Buffer.from(JSON.stringify({ sub: 'id-de-outra-pessoa' })).toString('base64url')

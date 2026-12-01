@@ -10,7 +10,7 @@ if (!nomeBanco.endsWith('_test')) {
   process.exit(1)
 }
 
-// import dinamico de proposito, so carrega o app (e conecta no banco) dps de passar pela trava
+// so carrega o app, e conecta no banco, dps de passar pela trava
 const { criarApp } = await import('../src/app.js')
 const { pool } = await import('../src/db.js')
 
@@ -34,7 +34,7 @@ test('origem fora da lista não recebe autorização', async () => {
   assert.equal(resposta.headers['access-control-allow-origin'], undefined)
 })
 
-// preflight é aquele OPTIONS q o navegador manda antes de um POST com json, perguntando se pode
+// preflight é aquele OPTIONS q o navegador manda antes de um POST com json
 test('pergunta prévia do navegador (preflight) é respondida com 200', async () => {
   const resposta = await request(app)
     .options('/auth/login')

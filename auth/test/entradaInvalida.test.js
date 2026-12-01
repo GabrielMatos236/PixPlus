@@ -1,4 +1,4 @@
-// testes de entrada esquisita (caractere nulo), q antes derrubava a rota com 500
+// testes de caractere nulo, q antes derrubava a rota com 500
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -10,11 +10,11 @@ if (!nomeBanco.endsWith('_test')) {
   process.exit(1)
 }
 
-// import dinamico de proposito, so carrega o app (e conecta no banco) dps de passar pela trava
+// so carrega o app, e conecta no banco, dps de passar pela trava
 const { criarApp } = await import('../src/app.js')
 const { pool } = await import('../src/db.js')
 
-// verificador falso, esses testes nem chegam a falar com o google
+// finge verificar o token do firebase
 const app = criarApp({ verificarTokenFirebase: async () => ({ uid: 'uid-teste', email: 'ana@teste.com' }) })
 
 // fecha o pool no final senao o node fica preso esperando e o teste nunca termina
@@ -22,7 +22,7 @@ after(async () => {
   await pool.end()
 })
 
-// o postgres recusa \u0000 em TEXT. antes da trava isso estourava no INSERT e virava 500
+// o postgres recusa \u0000 em TEXT
 test('nome com caractere nulo no cadastro devolve 400, não 500', async () => {
   const resposta = await request(app).post('/auth/cadastro').send({
     nome: 'Ana\u0000',

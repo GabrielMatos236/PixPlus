@@ -1,4 +1,4 @@
-// testes do POST /auth/cadastro. rodam contra um postgres de vdd (o banco auth_test) e n com mock
+// testes do POST /auth/cadastro. rodam contra um postgres de vdd que é o banco auth_test e n com mock
 // node:test ja vem no node, e o supertest faz requisição no app sem precisar subir servidor
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -6,14 +6,14 @@ import request from 'supertest'
 import argon2 from 'argon2'
 
 // trava de segurança, os testes apagam a tabela usuario entao so rodam num banco q termina com _test
-// assim ninguem apaga o banco de dev sem querer
+// não apaga o banco dev tá loco
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// import dinamico de proposito, so carrega o app (e conecta no banco) dps de passar pela trava
+// so carrega o app, e conecta no banco, dps de passar pela trava
 const { criarApp } = await import('../src/app.js')
 const { pool } = await import('../src/db.js')
 
@@ -22,7 +22,7 @@ const app = criarApp()
 const valido = {
   nome: 'Gabriel',
   email: 'gabriel@teste.com',
-  cpf: '529.982.247-25', // cpf de exemplo com os digitos verificadores validos
+  cpf: '529.982.247-25', // cpf de exemplo que tenta ser igual
   senha: 'senhaforte123',
 }
 
@@ -148,7 +148,7 @@ test('JSON malformado devolve 400, não 500', async () => {
   assert.equal(resposta.status, 400)
 })
 
-// teste de concorrencia, manda os dois juntos com Promise.all. quem segura é o UNIQUE do banco
+// teste de concorrencia, daí manda os dois juntos com Promise.all. e no fim quem segura é o UNIQUE do banco, acho
 test('dois cadastros iguais ao mesmo tempo: só um entra', async () => {
   const [a, b] = await Promise.all([
     request(app).post('/auth/cadastro').send(valido),

@@ -1,5 +1,5 @@
-// erro "esperado", algo q o cliente fez errado ou uma regra de negocio
-// carrega junto o status http q tem q ser devolvido (400, 404, 409...)
+// aqui estão os erros "esperados", algo q o cliente fez errado ou a gente fez kkkkk
+// O Código HTTP vai junto e os detalhes do corpo também
 export class ErroHttp extends Error {
   constructor(status, mensagem, detalhes) {
     super(mensagem)
@@ -8,9 +8,8 @@ export class ErroHttp extends Error {
   }
 }
 
-// middleware de erros do express, td q for lançado nas rotas termina aqui
-// erro esperado vira a resposta certa, erro inesperado vira 500 sem vazar detalhe
-// o express so sabe q é middleware de erro pq tem 4 parametros, por isso o next ta ai mesmo sem usar
+// aqui é um middleware de tratamento dos erros. Ele é ativado quando outra função chama next(erro) ou
+// lança um erro. Daí ele vai decidir se é um erro de verdade ou um erro do nosso código.
 export function tratarErros(erro, req, res, next) {
   if (erro instanceof ErroHttp) {
     const corpo = { erro: erro.message }
@@ -18,18 +17,17 @@ export function tratarErros(erro, req, res, next) {
     return res.status(erro.status).json(corpo)
   }
 
-  // json mal formado no corpo da requisição
+  // aqui é tratamento de erro do json. ou seja, não é nosso.
   if (erro.type === 'entity.parse.failed') {
     return res.status(400).json({ erro: 'corpo da requisição não é um JSON válido' })
   }
 
-  // caminho com "%" invalido (ex /transferencias/%ZZ), o express n consegue
-  // decodificar o parametro e joga URIError. é erro de quem pediu e n do servidor
+  // aqui é tratamento de erro do path. ou seja, tmabém não é nosso.
   if (erro instanceof URIError) {
     return res.status(400).json({ erro: 'caminho inválido' })
   }
 
-  // qualquer outra coisa é bug nosso. loga completo aqui, mas pro cliente vai so "erro interno"
+  // aqui o problema é nosso mesmo.
   console.error('[contas] erro inesperado:', erro)
   res.status(500).json({ erro: 'erro interno' })
 }

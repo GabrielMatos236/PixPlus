@@ -2,13 +2,12 @@ import { config } from './config.js'
 import { pool } from './db.js'
 import { criarApp } from './app.js'
 
-// aqui sobe o servidor de vdd. 0.0.0.0 pra aceitar conexao de fora do container
+// subir o servidor 0.0.0.0 pra conectar de fora do container
 const servidor = criarApp().listen(config.PORT, '0.0.0.0', () => {
   console.log(`[auth] no ar na porta ${config.PORT}`)
 })
 
-// desligamento educado (graceful shutdown), qnd o docker manda parar ele termina as
-// requisições q tao no meio e fecha as conexoes com o banco antes de sair
+// tudo isso pra desligar o servidor sem quebrar ele antes
 function desligar(sinal) {
   console.log(`[auth] recebi ${sinal}, desligando`)
   servidor.close(async () => {
@@ -17,6 +16,6 @@ function desligar(sinal) {
   })
 }
 
-// SIGTERM é o q o docker manda no docker stop, SIGINT é o ctrl+c no terminal
+// "SIGTERM" é que nem o Control C num terminal :o
 process.on('SIGTERM', desligar)
 process.on('SIGINT', desligar)

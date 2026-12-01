@@ -1,8 +1,4 @@
-# roda o auth no seu pc, ligado no banco auth do docker (porta 5433)
-# uso, na pasta auth  .\dev.ps1
-# o servico reinicia sozinho qnd vc salva um arquivo. ctrl+c pra parar
-
-# pega a senha do banco no .env da raiz, assim nenhuma senha fica escrita no script
+#Pra rodar o serviço direto no Node
 $arquivoEnv = Join-Path $PSScriptRoot '..\.env'
 $linha = Select-String -Path $arquivoEnv -Pattern '^AUTH_DB_PASSWORD=(.*)$'
 if (-not $linha) {

@@ -1,4 +1,4 @@
-// testes do POST /auth/firebase (login com google ou com e-mail e senha do firebase)
+// testes do POST /auth/firebase -> login com google ou com e-mail e senha do firebase
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -11,15 +11,14 @@ if (!nomeBanco.endsWith('_test')) {
   process.exit(1)
 }
 
-// import dinamico de proposito, so carrega o app (e conecta no banco) dps de passar pela trava
+//so carrega o app, e conecta no banco, dps de passar pela trava
 const { criarApp } = await import('../src/app.js')
 const { pool } = await import('../src/db.js')
 const { config } = await import('../src/config.js')
 const { ErroHttp } = await import('../src/erros.js')
 const { criarVerificadorFirebase } = await import('../src/firebase/verificador.js')
 
-// firebase de mentira, cada "token" é so o nome de uma pessoa da lista
-// o de vdd confere assinatura e validade com as chaves do google
+// simualçao de firebase, cada token é o nome de uma pessoa
 const contasFirebase = {
   'token-maria-google': { uid: 'uid-maria', email: 'maria@gmail.com', nome: 'Maria Silva', emailVerificado: true },
   'token-ana-email': { uid: 'uid-ana', email: 'ana@teste.com', nome: undefined, emailVerificado: true },
@@ -68,7 +67,7 @@ after(async () => {
   await pool.end()
 })
 
-// ----- primeiro acesso -----
+// --- primeiro acesso
 
 test('primeiro acesso com Google e CPF: cria o usuário e devolve 201 com o nosso JWT', async () => {
   const resposta = await entrar({ idToken: 'token-maria-google', cpf: CPF_1 })
@@ -120,7 +119,7 @@ test('conta do Firebase sem e-mail: 422', async () => {
   assert.equal(resposta.body.erro, 'a conta do firebase precisa ter e-mail')
 })
 
-// ----- acessos seguintes -----
+// --- acessos seguintes
 
 test('segundo acesso: só o idToken basta, 200 com o mesmo usuário', async () => {
   const primeiro = await entrar({ idToken: 'token-maria-google', cpf: CPF_1 })
@@ -160,7 +159,7 @@ test('o JWT de quem entrou pelo Firebase funciona no GET /auth/eu', async () => 
   assert.equal(resposta.body.email, 'maria@gmail.com')
 })
 
-// ----- recusas -----
+// --- recusas
 
 test('token do Firebase inválido: 401, nada criado', async () => {
   const resposta = await entrar({ idToken: 'token-falsificado', cpf: CPF_1 })
@@ -236,7 +235,7 @@ test('o banco recusa usuário sem senha e sem Firebase', async () => {
   )
 })
 
-// ----- o verificador de verdade -----
+// --- agora verifica
 
 test('sem FIREBASE_PROJECT_ID, a rota responde 503 e o resto do Auth segue', async () => {
   const semFirebase = criarApp({ verificarTokenFirebase: criarVerificadorFirebase(undefined) })
@@ -253,7 +252,7 @@ test('o verificador de verdade recusa token malformado com 401, sem internet', a
   await assert.rejects(verificar('isto-nao-e-um-jwt'), (erro) => erro.status === 401)
 })
 
-// ----- e-mail confirmado (qa 26/11, o back n conferia o email_verified) -----
+// --- e-mail confirmado
 
 test('cadastro com e-mail ainda não confirmado: cria o usuário, mas responde 201 sem token', async () => {
   const resposta = await entrar({ idToken: 'token-joao-sem-confirmar', nome: 'João Souza', cpf: CPF_1 })

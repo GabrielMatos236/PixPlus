@@ -1,6 +1,6 @@
-# roda os testes automatizados do auth num banco separado (auth_test),
+# roda os testes automatizados do auth num banco separado, que é o auth_test,
 # dentro do msm container auth-db. o banco de desenvolvimento n é mexido
-# uso, na pasta auth  .\test.ps1
+# uso -> na pasta auth  .\test.ps1
 
 $raiz = Join-Path $PSScriptRoot '..'
 $linha = Select-String -Path (Join-Path $raiz '.env') -Pattern '^AUTH_DB_PASSWORD=(.*)$'
