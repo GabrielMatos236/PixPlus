@@ -7,11 +7,13 @@ import { MarcaZ, NomeZync } from '../componentes/Logo'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 
-// Mesma regra do Auth (auth/src/usuarios/validacao.js): os dois dígitos verificadores.
-// O front confere só para mostrar o erro na hora; quem decide é o back.
+// msm regra do auth (auth/src/usuarios/validacao.js), confere os dois digitos verificadores
+// o front so confere pra mostrar o erro na hora, quem decide de vdd é o back
 function cpfValido(cpf) {
-  const n = cpf.replace(/\D/g, '')
+  const n = cpf.replace(/\D/g, '') // tira ponto e traço, fica so numero
+  // precisa ter 11 digitos e n pode ser tudo igual (111.111.111-11 passa na conta mas é invalido)
   if (n.length !== 11 || /^(\d)\1+$/.test(n)) return false
+  // calcula o 10o e o 11o digito com os pesos do cpf e compara com o q a pessoa digitou
   for (const t of [9, 10]) {
     let soma = 0
     for (let i = 0; i < t; i++) soma += Number(n[i]) * (t + 1 - i)
@@ -20,7 +22,7 @@ function cpfValido(cpf) {
   return true
 }
 
-// 12345678909 → 123.456.789-09, conforme a pessoa digita
+// mascara do cpf enquanto a pessoa digita, 12345678909 vira 123.456.789-09
 function mascaraCpf(texto) {
   const n = texto.replace(/\D/g, '').slice(0, 11)
   return n
@@ -36,25 +38,28 @@ export default function Cadastro() {
   const [ocupado, setOcupado] = useState(false)
   const navegar = useNavigate()
 
+  // funcao q gera o onChange de cada campo, assim n precisa escrever um pra cada
   const mudar = (campo) => (e) => setForm({ ...form, [campo]: e.target.value })
 
   async function cadastrar(e) {
     e.preventDefault()
     setErro('')
-    if (!cpfValido(form.cpf)) return setErro('CPF inválido: confira os números')
-    if (!termos) return setErro('Para criar a conta, aceite os termos de uso')
+    if (!cpfValido(form.cpf)) return setErro('CPF inválido')
+    if (!termos) return setErro('Aceite os termos de uso para continuar')
 
     setOcupado(true)
     let credencial
     try {
+      // 1 cria o usuario no firebase, 2 cria no nosso auth (com nome e cpf), 3 manda o e-mail de confirmação
       credencial = await createUserWithEmailAndPassword(auth, form.email, form.senha)
       await entrarNoZync(credencial.user, { nome: form.nome, cpf: form.cpf })
       await sendEmailVerification(credencial.user)
-      // Continua logada no Firebase: a tela de confirmação entra sozinha quando o
-      // link do e-mail for clicado (o nosso token só sai com o e-mail confirmado)
+      // continua logada no firebase, a tela de confirmação entra sozinha qnd o
+      // link do e-mail for clicado (o nosso token so sai com o e-mail confirmado)
       navegar('/confirmar-email')
     } catch (err) {
-      // erro do nosso backend (não tem err.code): desfaz a conta do Firebase pra poder tentar de novo
+      // erro do nosso back (n tem err.code), ai desfaz a conta do firebase pra pessoa poder tentar de novo
+      // senao ficava um usuario no firebase sem usuario no nosso banco
       if (credencial && !err.code) await deleteUser(credencial.user).catch(() => {})
       setErro(mensagemFirebase(err))
     } finally {
@@ -70,12 +75,11 @@ export default function Cadastro() {
       </div>
 
       <h1 className="titulo">Criar conta</h1>
-      <p className="subtitulo">Leva menos de um minuto.</p>
 
       <form id="form-cadastro" onSubmit={cadastrar} className="campos compactos">
         <div className="campo">
           <label htmlFor="nome">Nome completo</label>
-          <input id="nome" placeholder="Como está no seu documento" autoComplete="name"
+          <input id="nome" autoComplete="name"
             value={form.nome} onChange={mudar('nome')} required />
         </div>
         <div className="campo">
@@ -93,6 +97,7 @@ export default function Cadastro() {
           <input id="senha" type="password" placeholder="Mínimo de 8 caracteres" autoComplete="new-password"
             minLength={8} value={form.senha} onChange={mudar('senha')} required />
         </div>
+        {/* checkbox feito com botao pra poder estilizar, o aria-pressed avisa o leitor de tela se ta marcado */}
         <button type="button" className="termos" aria-pressed={termos} onClick={() => { setTermos(!termos); setErro('') }}>
           <span className={termos ? 'caixa marcada' : 'caixa'}>{termos && <Icone nome="check" tamanho={14} espessura={3} />}</span>
           Li e aceito os termos de uso e a política de privacidade

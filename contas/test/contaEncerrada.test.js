@@ -1,7 +1,7 @@
-// Conta encerrada não pode receber dinheiro, nem quando o dinheiro chega
-// AO MESMO TEMPO que o DELETE. Antes da correção (QA 26/11, item 1), a conferência
-// de encerrada_em era feita fora da transação que gravava o lançamento, e um
-// depósito ou Pix que corria junto com o DELETE entrava numa conta já encerrada.
+// conta encerrada n pode receber dinheiro, nem qnd o dinheiro chega
+// AO MSM TEMPO q o DELETE. antes da correção (qa 26/11, item 1) a conferencia
+// de encerrada_em era feita fora da transação q gravava o lancamento, e um
+// deposito ou pix q rodava junto com o DELETE entrava numa conta ja encerrada
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -11,7 +11,7 @@ import { app, pool, limparBanco, novoUsuario } from './apoio.js'
 let servidor
 let url
 
-// Servidor ouvindo de verdade: assim as chamadas simultâneas chegam juntas no banco.
+// servidor ouvindo de vdd numa porta, assim as chamadas simultaneas chegam juntas no banco
 before(async () => {
   servidor = app.listen(0)
   await new Promise((resolve) => servidor.once('listening', resolve))
@@ -67,8 +67,8 @@ test('depósito junto com o DELETE: nunca sobra dinheiro em conta encerrada', as
     ])
 
     const { encerrada_em, saldo } = await estado(conta)
-    // Ou o depósito entrou antes (DELETE recusou e a conta segue aberta com 5000),
-    // ou o DELETE ganhou (depósito recusado e saldo 0). Encerrada com saldo, nunca.
+    // ou o deposito entrou antes (DELETE recusou e a conta continua aberta com 5000)
+    // ou o DELETE ganhou (deposito recusado e saldo 0). encerrada com saldo, nunca
     assert.ok(!(encerrada_em && saldo !== 0), `rodada ${rodada}: encerrada com saldo ${saldo}`)
   }
 })
@@ -137,7 +137,7 @@ test('repetir um Pix já lançado continua devolvendo o resultado, mesmo com a c
   const primeira = await request(app).post('/interno/movimentacoes').send(corpo)
   assert.equal(primeira.status, 201)
 
-  // O dono tira o dinheiro (débito direto, só para zerar) e encerra
+  // o dono tira o dinheiro (debito direto no banco so pra zerar) e encerra
   await pool.query("INSERT INTO lancamento (conta_id, tipo, valor) VALUES ($1, 'debito', 500)", [destino])
   await pool.query('UPDATE conta SET encerrada_em = NOW() WHERE id = $1', [destino])
 

@@ -14,12 +14,13 @@ import { buscarContaDoUsuario, buscarContaPorChave, movimentar } from '../contas
 
 export const rotasTransferencias = Router()
 const validarToken = criarValidarToken(config.JWT_SECRET)
-const DUPLICADO = '23505' // código do Postgres para violação de UNIQUE
+const DUPLICADO = '23505' // codigo q o postgres devolve qnd viola um UNIQUE
 
+// td rota de /transferencias precisa de jwt
 rotasTransferencias.use('/transferencias', validarToken)
 
-// O que o cliente vê de uma transferência. Ids de conta e de usuário ficam de fora:
-// são internos, e o front só conhece a chave Pix.
+// oq o cliente ve de uma transferencia. ids de conta e de usuario ficam de fora
+// pq sao internos, o front so conhece a chave pix
 function paraResposta(t) {
   return {
     id: t.id,
@@ -32,30 +33,33 @@ function paraResposta(t) {
   }
 }
 
-// ─── POST /transferencias: o Pix ─────────────────────────────
+// ----- POST /transferencias, o pix -----
 //
-// Etapa 3: o cabeçalho Idempotency-Key é obrigatório. O cliente gera uma chave
-// por Pix e, se precisar repetir aquele Pix, manda a MESMA chave. A repetição
-// devolve a transferência original e nunca mexe no dinheiro de novo.
+// etapa 3, o cabeçalho Idempotency-Key é obrigatorio. o cliente gera uma chave
+// por pix e se precisar repetir aquele pix manda a MSM chave. a repetição
+// devolve a transferencia original e nunca mexe no dinheiro de novo
+//
+// resumo do fluxo, 0 ve se é repetição, 1 busca as contas no servico contas,
+// 2 grava pendente, 3 pede pro contas mover o dinheiro, 4 grava concluida ou falhou
 rotasTransferencias.post('/transferencias', async (req, res) => {
   const chaveIdempotencia = lerChaveIdempotencia(req)
   const pedido = validar(esquemaPix, req.body)
 
-  // 0. Repetição? Vem antes de qualquer chamada a Contas: repetir um Pix que
-  //    já terminou responde certo mesmo com Contas fora do ar.
+  // 0. é repetição? vem antes de qualquer chamada pro contas, assim repetir um pix q
+  //    ja terminou responde certo msm com o contas fora do ar
   const anterior = await buscarPorChaveIdempotencia(req.usuarioId, chaveIdempotencia)
   if (anterior) return responderRepeticao(res, anterior, pedido)
 
-  // 1. As duas contas. Se Contas estiver fora do ar, para aqui com 503
-  //    e nada é gravado.
+  // 1. as duas contas. se o contas tiver fora do ar para aqui com 503
+  //    e nada é gravado
   const origem = await buscarContaDoUsuario(req.usuarioId)
   const destino = await buscarContaPorChave(pedido.chave_destino)
   if (destino.id === origem.id) {
     throw new ErroHttp(422, 'não dá para mandar Pix para a própria conta')
   }
 
-  // 2. Grava como pendente ANTES de mexer no dinheiro. Se o serviço cair
-  //    depois daqui, fica o registro de que o Pix começou.
+  // 2. grava como pendente ANTES de mexer no dinheiro. se o servico cair
+  //    dps daqui fica o registro de q o pix começou
   let transferencia
   try {
     transferencia = await criarPendente({
@@ -69,18 +73,18 @@ rotasTransferencias.post('/transferencias', async (req, res) => {
     })
   } catch (erro) {
     if (erro.code !== DUPLICADO || erro.constraint !== 'transferencia_idempotencia_unica') throw erro
-    // Duas requisições com a mesma chave ao mesmo tempo (clique duplo, nova
-    // tentativa do cliente): a outra gravou primeiro. Esta não move dinheiro,
-    // só responde como repetição.
+    // duas requisições com a msm chave ao msm tempo (clique duplo, nova
+    // tentativa do cliente) e a outra gravou primeiro. essa aqui n move dinheiro,
+    // so responde como repetição. quem garante isso é o UNIQUE do banco
     const outra = await buscarPorChaveIdempotencia(req.usuarioId, chaveIdempotencia)
     return responderRepeticao(res, outra, pedido)
   }
 
-  // 3. Contas faz o débito e o crédito. Se Contas não responder (fora do ar
-  //    ou lento demais nas 3 tentativas), a resposta é 202 com a transferência
-  //    pendente, e não 503: daqui em diante o Pix já existe, e a rotina de
-  //    pendentes termina ele. Pode até ser que Contas tenha movido o dinheiro e
-  //    só demorado a responder. Um 503 faria a pessoa achar que nada aconteceu.
+  // 3. o contas faz o debito e o credito. se o contas n responder (fora do ar
+  //    ou lento demais nas 3 tentativas) a resposta é 202 com a transferencia
+  //    pendente, e n 503, pq daqui pra frente o pix ja existe e a rotina de
+  //    pendentes termina ele. pode ate ser q o contas tenha movido o dinheiro e
+  //    so demorou pra responder. um 503 ia fazer a pessoa achar q nada aconteceu
   let resultado
   try {
     resultado = await movimentar({
@@ -91,13 +95,13 @@ rotasTransferencias.post('/transferencias', async (req, res) => {
     })
   } catch (erro) {
     if (!(erro instanceof ErroHttp) || erro.status !== 503) throw erro
-    // Relê: a rotina de pendentes pode ter terminado este Pix nesse meio-tempo.
+    // le de novo pq a rotina de pendentes pode ter terminado esse pix nesse meio tempo
     return responderComStatus(res, await buscarPorId(transferencia.id))
   }
 
-  // 4. Grava o resultado. concluir e falhar devolvem null se a transferência
-  //    já saiu de pendente (a rotina de pendentes chegou antes). Nesse caso
-  //    responde com o que está gravado, em vez de estourar.
+  // 4. grava o resultado. concluir e falhar devolvem null se a transferencia
+  //    ja saiu de pendente (a rotina de pendentes chegou antes). nesse caso
+  //    responde com oq ta gravado em vez de estourar
   const gravada = resultado.concluida
     ? await concluir(transferencia.id)
     : await falhar(transferencia.id, resultado.motivo)
@@ -105,8 +109,8 @@ rotasTransferencias.post('/transferencias', async (req, res) => {
   responderComStatus(res, gravada ?? await buscarPorId(transferencia.id))
 })
 
-// A mesma chave só vale para o MESMO Pix. Outro destino ou outro valor com
-// uma chave já usada é erro do cliente: nada é feito.
+// a msm chave so vale pro MSM pix. outro destino ou outro valor com
+// uma chave ja usada é erro do cliente, ai nada é feito
 function responderRepeticao(res, anterior, pedido) {
   if (anterior.chave_destino !== pedido.chave_destino || anterior.valor !== pedido.valor) {
     throw new ErroHttp(422, 'esta Idempotency-Key já foi usada em outro Pix')
@@ -114,8 +118,9 @@ function responderRepeticao(res, anterior, pedido) {
   responderComStatus(res, anterior)
 }
 
-// Resposta de acordo com o status gravado. A repetição recebe a mesma
-// resposta que o pedido original recebeu (ou receberia).
+// resposta de acordo com o status gravado. a repetição recebe a msm
+// resposta q o pedido original recebeu (ou ia receber)
+// concluida = 201, falhou = 422, pendente = 202 (aceito mas ainda n terminou)
 function responderComStatus(res, transferencia) {
   if (transferencia.status === 'concluida') {
     return res.status(201).json(paraResposta(transferencia))
@@ -123,14 +128,14 @@ function responderComStatus(res, transferencia) {
   if (transferencia.status === 'falhou') {
     throw new ErroHttp(422, transferencia.motivo_falha)
   }
-  // pendente: começou e ainda não se sabe como terminou (Contas caiu no meio,
-  // ou a outra requisição com a mesma chave ainda está rodando).
+  // pendente = começou e ainda n se sabe como terminou (o contas caiu no meio
+  // ou a outra requisição com a msm chave ainda ta rodando)
   res.status(202).json(paraResposta(transferencia))
 }
 
-// ─── GET /transferencias/:id ─────────────────────────────────
-// Só quem enviou consulta. Mesmo padrão de Contas: 404 se não existe,
-// 403 se é de outra pessoa.
+// ----- GET /transferencias/:id -----
+// so quem enviou consegue consultar. msm padrao do contas, 404 se n existe
+// e 403 se é de outra pessoa
 rotasTransferencias.get('/transferencias/:id', async (req, res) => {
   const transferencia = await buscarPorId(req.params.id)
   if (!transferencia) throw new ErroHttp(404, 'transferência não encontrada')

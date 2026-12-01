@@ -1,5 +1,5 @@
-// Extrato com a chave da outra conta e filtro por tipo, e o resumo de entradas e
-// saídas (hoje e últimos 6 meses). É o que as telas Início e Extrato do app usam.
+// extrato com a chave da outra conta e filtro por tipo, e o resumo de entradas e
+// saidas (hoje e ultimos 6 meses). é oq as telas inicio e extrato do app usam
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -18,7 +18,7 @@ async function novaConta(chave) {
   return { ...usuario, contaId: conta.id }
 }
 
-// Lançamento direto no banco. "atras" empurra a data para o passado (ex.: '2 months').
+// lancamento direto no banco. "atras" empurra a data pro passado (ex '2 months')
 async function lancar(contaId, tipo, valor, { atras = '0 seconds' } = {}) {
   await pool.query(
     `INSERT INTO lancamento (conta_id, tipo, valor, criado_em)
@@ -44,7 +44,7 @@ function verResumo(usuario) {
   return request(app).get(`/contas/${usuario.contaId}/resumo`).set('Authorization', usuario.autorizacao)
 }
 
-// ─── Extrato: contraparte ───────────────────────────────────────────────
+// ----- extrato, contraparte -----
 
 test('extrato traz a chave Pix da outra conta em cada Pix, e null no depósito', async () => {
   const ana = await novaConta('ana@zync')
@@ -74,7 +74,7 @@ test('contraparte é a chave ATUAL da outra conta (trocou a chave, o extrato mos
   assert.equal(pixDaAna.contraparte, 'bia.nova@zync')
 })
 
-// ─── Extrato: filtro por tipo ───────────────────────────────────────────
+// ----- extrato, filtro por tipo -----
 
 test('filtro tipo=credito e tipo=debito, com total e páginas do filtro', async () => {
   const ana = await novaConta('ana@zync')
@@ -102,7 +102,7 @@ test('filtro com tipo inválido: 400', async () => {
   assert.equal(resposta.status, 400)
 })
 
-// ─── Resumo ─────────────────────────────────────────────────────────────
+// ----- resumo -----
 
 test('resumo: 6 meses (do mais antigo ao atual), sem movimento aparece com zero', async () => {
   const ana = await novaConta('ana@zync')

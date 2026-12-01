@@ -1,6 +1,6 @@
-# Roda os testes automatizados de Transferências num banco separado (transferencias_test),
-# dentro do mesmo container transferencias-db. O banco de desenvolvimento não é tocado.
-# Uso, na pasta transferencias:  .\test.ps1
+# roda os testes automatizados do transferencias num banco separado (transferencias_test),
+# dentro do msm container transferencias-db. o banco de desenvolvimento n é mexido
+# uso, na pasta transferencias  .\test.ps1
 
 $raiz = Join-Path $PSScriptRoot '..'
 $linha = Select-String -Path (Join-Path $raiz '.env') -Pattern '^TRANSFERENCIAS_DB_PASSWORD=(.*)$'
@@ -10,12 +10,13 @@ if (-not $linha) {
 }
 $senha = $linha.Matches[0].Groups[1].Value.Trim()
 
-# Cria o banco transferencias_test na primeira vez. Se já existir, o erro é ignorado.
+# cria o banco transferencias_test na primeira vez. se ja existir da erro e o *> $null esconde
 Push-Location $raiz
 docker compose exec -T transferencias-db createdb -U transferencias transferencias_test *> $null
 Pop-Location
 
 $env:DATABASE_URL = "postgres://transferencias:$senha@localhost:5435/transferencias_test"
+# segredo fake so pros testes, n precisa ser o de vdd
 $env:JWT_SECRET = 'segredo-so-para-os-testes-automatizados'
 Set-Location $PSScriptRoot
 npm test

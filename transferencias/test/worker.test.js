@@ -1,14 +1,15 @@
-// Worker da outbox: o que acontece com o evento quando a entrega falha.
-// Regra da etapa 4: com Notificações fora do ar, o Pix continua, e ao subir de
-// novo TODOS os avisos chegam. Por isso queda (rede, timeout, 5xx) nunca tira o
-// evento de 'pendente', por mais longa que seja. Só evento RECUSADO (4xx) vira
-// 'erro' na 10ª falha. Antes (QA 26/11, item 2), Notificações fora por mais de
-// ~8,5 min fazia os eventos virarem 'erro' e os avisos nunca chegavam.
+// worker da outbox, oq acontece com o evento qnd a entrega falha
+// regra da etapa 4, com o notificacoes fora do ar o pix continua, e qnd ele sobe de
+// novo TODOS os avisos chegam. por isso queda (rede, timeout, 5xx) nunca tira o
+// evento de 'pendente', por mais longa q seja. so evento RECUSADO (4xx) vira
+// 'erro' na 10a falha. antes (qa 26/11, item 2) o notificacoes fora por mais de
+// uns 8,5 min fazia os eventos virarem 'erro' e os avisos nunca chegavam
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import express from 'express'
 
+// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
@@ -18,13 +19,13 @@ if (!nomeBanco.endsWith('_test')) {
 const { pool } = await import('../src/db.js')
 const { processarLote } = await import('../src/worker/processarLote.js')
 
-// Notificações de mentira: responde com o status que o teste mandar.
+// notificacoes de mentira, responde com o status q o teste mandar
 let statusResposta = 201
 const recebidos = []
 let servidor
 let urlNotificacoes
 
-// Porta onde ninguém escuta: simula Notificações desligado (o fetch falha na conexão).
+// porta onde ninguem escuta, simula o notificacoes desligado (o fetch falha na conexao)
 let urlDesligado
 
 before(async () => {
@@ -38,7 +39,7 @@ before(async () => {
   await new Promise((resolve) => servidor.once('listening', resolve))
   urlNotificacoes = `http://127.0.0.1:${servidor.address().port}`
 
-  // Abre e fecha um servidor só para pegar uma porta livre e deixar ela vazia.
+  // abre e fecha um servidor so pra pegar uma porta livre e deixar ela vazia
   const temporario = express().listen(0)
   await new Promise((resolve) => temporario.once('listening', resolve))
   urlDesligado = `http://127.0.0.1:${temporario.address().port}`
@@ -75,7 +76,7 @@ async function evento(id) {
   return linha
 }
 
-// Deixa o evento disponível de novo agora (como se a espera já tivesse passado).
+// deixa o evento disponivel de novo agora (como se a espera ja tivesse passado)
 async function liberar(id) {
   await pool.query('UPDATE outbox SET disponivel_em = now() WHERE id = $1', [id])
 }

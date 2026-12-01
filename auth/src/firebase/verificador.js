@@ -2,28 +2,29 @@ import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { ErroHttp } from '../erros.js'
 
-// Confere o token que o front recebe do Firebase depois do login (Google ou e-mail e senha).
+// confere o token q o front recebe do firebase dps do login (google ou e-mail e senha)
 //
-// O firebase-admin confere a assinatura com as chaves públicas do Google, a validade,
-// e se o token é deste projeto. Para isso só precisa do id do projeto: nenhuma
-// chave secreta fica no nosso servidor.
+// o firebase-admin confere a assinatura com as chaves publicas do google, a validade
+// e se o token é desse projeto. pra isso so precisa do id do projeto, nenhuma
+// chave secreta fica no nosso servidor
 //
-// Devolve só o que o Auth usa: { uid, email, nome, emailVerificado }.
-// Nos testes, este verificador é trocado por um falso (criarApp({ verificarTokenFirebase })).
+// devolve so oq o auth usa { uid, email, nome, emailVerificado }
+// nos testes esse verificador é trocado por um falso (criarApp({ verificarTokenFirebase }))
 
-// O firebase-admin devolve o mesmo código (auth/argument-error) para token ruim e para
-// "não consegui buscar as chaves do Google". Só a mensagem diferencia os dois casos.
-// Sem isso, o Google fora do ar viraria "token inválido" e o usuário acharia que errou.
+// o firebase-admin devolve o msm codigo (auth/argument-error) pra token ruim e pra
+// "n consegui buscar as chaves do google", so a mensagem diferencia os dois casos
+// sem isso o google fora do ar ia virar "token invalido" e o usuario ia achar q errou
 const FALHA_NA_REDE = /^Error (while making request|fetching public keys)/
 
 export function criarVerificadorFirebase(projectId) {
+  // sem projectId devolve um verificador q sempre responde 503, o resto do auth segue funcionando
   if (!projectId) {
     return async function firebaseNaoConfigurado() {
       throw new ErroHttp(503, 'login pelo firebase não configurado no servidor')
     }
   }
 
-  // Um app do firebase-admin por projeto, reaproveitado se o criarApp rodar de novo.
+  // um app do firebase-admin por projeto, reaproveitado se o criarApp rodar de novo (nos testes roda varias vezes)
   const nomeApp = `pixplus-${projectId}`
   const app = getApps().find((a) => a.name === nomeApp) ?? initializeApp({ projectId }, nomeApp)
   const auth = getAuth(app)
@@ -45,10 +46,10 @@ export function criarVerificadorFirebase(projectId) {
 
     return {
       uid: token.uid,
-      email: token.email?.trim().toLowerCase(), // a tabela só aceita e-mail em minúsculas
-      nome: token.name, // vem no login com Google; no e-mail e senha costuma não vir
-      // true só depois que a pessoa clicou no link que o Firebase mandou por e-mail.
-      // Vem dentro do token assinado, então o front não consegue mentir sobre isso.
+      email: token.email?.trim().toLowerCase(), // a tabela so aceita e-mail minusculo
+      nome: token.name, // vem no login com google, no e-mail e senha geralmente n vem
+      // true so dps q a pessoa clicou no link q o firebase mandou por e-mail
+      // vem dentro do token assinado, entao o front n consegue mentir sobre isso
       emailVerificado: token.email_verified === true,
     }
   }

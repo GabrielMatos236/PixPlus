@@ -1,25 +1,27 @@
 import { config } from '../config.js'
 import { ErroHttp } from '../erros.js'
 
-// Cliente HTTP do serviço Contas. É o único arquivo de Transferências que sabe
-// os caminhos /interno/... de Contas: as rotas do Pix só chamam as funções daqui.
+// cliente http do servico contas. é o unico arquivo do transferencias q sabe
+// os caminhos /interno/... do contas, as rotas do pix so chamam as funcoes daqui
+// (é assim q um microsservico conversa com o outro, por http e n pelo banco)
 //
-// Regra geral das respostas:
-// - Contas não respondeu (fora do ar, timeout) ou respondeu 5xx → ErroHttp 503
-// - Contas respondeu um "não" esperado (404, 422) → cada função decide o que vira
-// - Qualquer outra coisa é bug nosso (corpo errado, rota errada) → Error comum, vira 500
+// regra geral das respostas
+// - contas n respondeu (fora do ar, timeout) ou respondeu 5xx, vira ErroHttp 503
+// - contas respondeu um "nao" esperado (404, 422), cada função decide oq vira
+// - qualquer outra coisa é bug nosso (corpo errado, rota errada), vira Error comum e da 500
 
-const TEMPO_LIMITE_MS = 2000
+const TEMPO_LIMITE_MS = 2000 // espera no maximo 2s cada resposta do contas
 
-// Etapa 3: até 3 tentativas quando Contas não responde (fora do ar, timeout, 5xx).
-// Entre uma e outra, uma espera curta que dobra: 200 ms e depois 400 ms.
-// Repetir a movimentação é seguro porque Contas não lança duas vezes o mesmo
-// transferencia_id (UNIQUE em lancamento). Pior caso: 3 x 2 s + 0,6 s.
+// etapa 3, ate 3 tentativas qnd o contas n responde (fora do ar, timeout, 5xx)
+// entre uma e outra uma espera curta q dobra, 200ms e dps 400ms (backoff exponencial)
+// repetir a movimentação é seguro pq o contas n lança duas vezes o msm
+// transferencia_id (UNIQUE em lancamento). pior caso da 3 x 2s + 0,6s
 const TENTATIVAS = 3
 const ESPERA_INICIAL_MS = 200
 
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+// faz a chamada com retry. so tenta de novo se for 503 (contas indisponivel), um 404 ou 422 é resposta de vdd
 async function chamarContas(caminho, opcoes) {
   for (let tentativa = 1; ; tentativa++) {
     try {
@@ -39,15 +41,15 @@ async function chamarContasUmaVez(caminho, { method = 'GET', corpo } = {}) {
       method,
       headers: corpo ? { 'Content-Type': 'application/json' } : undefined,
       body: corpo ? JSON.stringify(corpo) : undefined,
-      signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
+      signal: AbortSignal.timeout(TEMPO_LIMITE_MS), // cancela o fetch se passar de 2s
     })
   } catch {
-    // não conectou, DNS falhou ou passou de 2 s
+    // n conectou, dns falhou ou passou de 2s
     throw new ErroHttp(503, 'serviço de contas indisponível')
   }
 
   if (resposta.status >= 500) {
-    await resposta.body?.cancel()
+    await resposta.body?.cancel() // descarta o corpo pra liberar a conexao
     throw new ErroHttp(503, 'serviço de contas indisponível')
   }
 
@@ -59,7 +61,7 @@ function respostaInesperada(caminho, status, dados) {
   return new Error(`Contas respondeu ${status} em ${caminho}: ${JSON.stringify(dados)}`)
 }
 
-// Conta de quem está mandando o Pix (o usuário do token).
+// conta de quem ta mandando o pix (o usuario do token)
 export async function buscarContaDoUsuario(usuarioId) {
   const caminho = `/interno/contas?usuario_id=${encodeURIComponent(usuarioId)}`
   const { status, dados } = await chamarContas(caminho)
@@ -69,7 +71,7 @@ export async function buscarContaDoUsuario(usuarioId) {
   throw respostaInesperada(caminho, status, dados)
 }
 
-// Conta dona da chave Pix de destino.
+// conta dona da chave pix de destino. o encodeURIComponent protege a url se a chave tiver & ou ?
 export async function buscarContaPorChave(chave) {
   const caminho = `/interno/contas?chave=${encodeURIComponent(chave)}`
   const { status, dados } = await chamarContas(caminho)
@@ -79,11 +81,11 @@ export async function buscarContaPorChave(chave) {
   throw respostaInesperada(caminho, status, dados)
 }
 
-// Débito na origem e crédito no destino, feitos por Contas.
-// Não lança erro quando Contas recusa: devolve o motivo, porque a transferência
-// precisa ser gravada como "falhou" com esse motivo.
-// Se Contas continuar fora do ar depois das 3 tentativas, lança 503 e a
-// transferência fica pendente (a rotina de pendentes tenta de novo depois).
+// debito na origem e credito no destino, quem faz é o contas
+// n joga erro qnd o contas recusa, devolve o motivo, pq a transferencia
+// precisa ser gravada como "falhou" com esse motivo
+// se o contas continuar fora do ar dps das 3 tentativas joga 503 e a
+// transferencia fica pendente (a rotina de pendentes tenta de novo depois)
 export async function movimentar({ transferenciaId, contaOrigem, contaDestino, valor }) {
   const caminho = '/interno/movimentacoes'
   const { status, dados } = await chamarContas(caminho, {
@@ -96,9 +98,9 @@ export async function movimentar({ transferenciaId, contaOrigem, contaDestino, v
     },
   })
 
-  // 201: movimentou agora. 200: era uma repetição e Contas devolveu o resultado
-  // original, sem lançar de novo (aceito os dois para não depender do status
-  // exato que Contas escolher para a repetição).
+  // 201 = movimentou agora. 200 = era repetição e o contas devolveu o resultado
+  // original sem lançar de novo (aceita os dois pra n depender do status
+  // exato q o contas escolher pra repetição)
   if (status === 201 || status === 200) return { concluida: true }
   if (status === 422 || status === 404) return { concluida: false, motivo: dados?.erro ?? 'recusada por contas' }
   throw respostaInesperada(caminho, status, dados)

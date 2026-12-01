@@ -1,3 +1,4 @@
+// testes de entrada esquisita, tem q virar 400/401 e nunca 500 ou 503
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -5,13 +6,14 @@ import request from 'supertest'
 import jwt from 'jsonwebtoken'
 import { criarContasFalso } from './contasFalso.js'
 
+// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// O Contas falso sobe primeiro: o config.js lê CONTAS_URL na hora do import.
+// o contas falso sobe primeiro pq o config.js le o CONTAS_URL na hora do import
 const contas = await criarContasFalso()
 process.env.CONTAS_URL = contas.url
 
@@ -49,7 +51,7 @@ test('caminho com % inválido devolve 400, não 500', async () => {
   assert.equal(resposta.body.erro, 'caminho inválido')
 })
 
-// ─── Token com sub que não é UUID (QA 26/11): 401, não 500 ──────────────────
+// ----- token com sub que não é uuid (qa 26/11), 401, não 500 -----
 
 test('token assinado com o nosso segredo, mas sub que não é UUID: 401 em todas as rotas', async () => {
   const token = jwt.sign({ sub: 'nao-sou-uuid' }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' })

@@ -1,15 +1,15 @@
 import { z } from 'zod'
 import { ErroHttp } from '../erros.js'
 
-// Mesmo limite do depósito e da movimentação em Contas: R$ 1.000.000,00.
-// Conferir aqui evita criar uma transferência que Contas vai recusar com 400.
+// msm limite do deposito e da movimentação no contas, R$ 1.000.000,00 em centavos
+// conferindo aqui evita criar uma transferencia q o contas ia recusar com 400
 export const VALOR_MAXIMO = 100_000_000
 
 const corpoObjeto = { error: 'o corpo precisa ser um objeto JSON' }
 
 export const esquemaPix = z.object({
-  // Mesma normalização de Contas: sem espaços nas pontas e em minúsculas.
-  // Assim a chave gravada na transferência é a mesma que aparece no aviso.
+  // msm normalização do contas, sem espaço nas pontas e em minusculo
+  // assim a chave gravada na transferencia é a msm q aparece no aviso
   chave_destino: z
     .string({ error: 'chave_destino é obrigatória e deve ser texto' })
     .trim()
@@ -23,8 +23,9 @@ export const esquemaPix = z.object({
     .max(VALOR_MAXIMO, 'valor máximo por Pix é R$ 1.000.000,00'),
 }, corpoObjeto)
 
+// roda o esquema do zod, se der problema junta td em { campo, mensagem } e joga 400
 export function validar(esquema, dados) {
-  // No Express 5, uma requisição sem corpo chega com req.body undefined.
+  // no express 5 uma requisição sem corpo chega com req.body undefined, dai o ?? {}
   const resultado = esquema.safeParse(dados ?? {})
   if (resultado.success) return resultado.data
 
@@ -36,15 +37,15 @@ export function validar(esquema, dados) {
   throw new ErroHttp(400, 'dados inválidos', detalhes)
 }
 
-// Cabeçalho Idempotency-Key: o cliente gera um UUID por Pix (crypto.randomUUID())
-// e manda o MESMO de novo se precisar repetir aquele Pix (erro de rede, timeout).
-// Exigir UUID deixa a regra simples de explicar e de conferir.
+// cabeçalho Idempotency-Key, o cliente gera um uuid por pix
+// e manda o MSM de novo se precisar repetir aquele pix (erro de rede, timeout)
+// exigir uuid deixa a regra simples de explicar e de conferir
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function lerChaveIdempotencia(req) {
   const chave = req.get('Idempotency-Key')?.trim()
   if (!chave) throw new ErroHttp(400, 'o cabeçalho Idempotency-Key é obrigatório')
   if (!UUID.test(chave)) throw new ErroHttp(400, 'o cabeçalho Idempotency-Key deve ser um UUID')
-  // Minúsculas: o mesmo UUID escrito em maiúsculas é a mesma chave.
+  // minusculo pq o msm uuid escrito em maiusculo é a msm chave
   return chave.toLowerCase()
 }

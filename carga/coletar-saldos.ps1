@@ -1,3 +1,6 @@
+# coleta a soma de todos os saldos e as contas negativas antes e dps do teste de carga
+# se a soma mudar ou aparecer conta negativa, algum pix criou ou sumiu com dinheiro
+# uso  .\coletar-saldos.ps1 -Etapa antes   (ou depois)
 param(
     [ValidatePattern('^[a-z0-9]+(?:-[a-z0-9]+)*$')]
     [string]$Etapa = 'conferencia'
@@ -12,6 +15,7 @@ $destino = Join-Path $PSScriptRoot "resultados-saldos-$Etapa.json"
 Push-Location $raizProjeto
 
 try {
+    # manda o verificar-saldos.mjs pra rodar DENTRO do container do contas (pq la ele enxerga a rota /interno)
     $resultado = Get-Content -Raw -Encoding UTF8 $scriptConsulta |
         docker compose exec -T contas node --input-type=module
 
@@ -20,7 +24,7 @@ try {
     }
 
     $json = $resultado -join "`n"
-    $null = $json | ConvertFrom-Json
+    $null = $json | ConvertFrom-Json # so confere se é json valido antes de salvar
 
     [System.IO.File]::WriteAllText(
         $destino,

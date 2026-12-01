@@ -6,11 +6,11 @@ import { entrarNoZync, mensagemFirebase } from '../entrada'
 import { MarcaZ, NomeZync } from '../componentes/Logo'
 import Icone from '../componentes/Icone'
 
-// Depois do cadastro (ou de um login com e-mail ainda não confirmado), a pessoa
-// continua logada no Firebase e fica aqui. A tela pergunta ao Firebase a cada 3 s
-// se o e-mail já foi confirmado (user.reload()). Confirmou: pega um token NOVO do
-// Firebase (o guardado ainda diz "não confirmado"), troca pelo nosso JWT e entra.
-// Funciona mesmo se o link for aberto em outro aparelho: quem sabe é o Firebase.
+// dps do cadastro (ou de um login com e-mail ainda n confirmado) a pessoa continua
+// logada no firebase e fica nessa tela. a tela pergunta pro firebase a cada 3s se o
+// e-mail ja foi confirmado (user.reload()). confirmou, pega um token NOVO do firebase
+// (o guardado ainda diz "n confirmado"), troca pelo nosso jwt e entra
+// funciona ate se abrir o link em outro aparelho, pq quem sabe se confirmou é o firebase
 export default function ConfirmarEmail() {
   const navegar = useNavigate()
   const [email, setEmail] = useState('')
@@ -20,7 +20,7 @@ export default function ConfirmarEmail() {
 
   useEffect(() => {
     let ativo = true
-    let ocupado = false
+    let ocupado = false // trava pra n rodar duas conferencias ao msm tempo (o timer e o visibilitychange)
     let timer
 
     async function conferir() {
@@ -42,19 +42,21 @@ export default function ConfirmarEmail() {
     }
 
     async function comecar() {
-      await auth.authStateReady() // o Firebase recarrega a sessão salva no navegador
+      await auth.authStateReady() // espera o firebase recarregar a sessao salva no navegador
       if (!ativo) return
+      // ninguem logado no firebase, n tem oq esperar aqui, volta pro login
       if (!auth.currentUser) return navegar('/login', { replace: true })
       setEmail(auth.currentUser.email)
       conferir()
-      timer = setInterval(conferir, 3000)
+      timer = setInterval(conferir, 3000) // polling, pergunta de novo a cada 3s
     }
     comecar()
 
-    // Voltou do app de e-mail pra esta aba: confere na hora, sem esperar os 3 s
+    // voltou do app de e-mail pra essa aba, ai confere na hora sem esperar os 3s
     const aoVoltar = () => document.visibilityState === 'visible' && conferir()
     document.addEventListener('visibilitychange', aoVoltar)
 
+    // saiu da tela, para o timer e tira o listener pra n ficar rodando escondido
     return () => {
       ativo = false
       clearInterval(timer)
@@ -68,14 +70,15 @@ export default function ConfirmarEmail() {
     setReenviando(true)
     try {
       await sendEmailVerification(auth.currentUser)
-      setAviso('Enviamos o link de novo. Olhe também a caixa de spam.')
+      setAviso('E-mail reenviado')
     } catch (err) {
-      setErro(mensagemFirebase(err)) // muitas vezes seguidas: auth/too-many-requests
+      setErro(mensagemFirebase(err)) // se clicar mt vezes seguidas o firebase da auth/too-many-requests
     } finally {
       setReenviando(false)
     }
   }
 
+  // limpa tudo (nosso token e o login do firebase) pra poder entrar com outro e-mail
   async function outraConta() {
     localStorage.removeItem('token')
     await signOut(auth)
@@ -92,13 +95,13 @@ export default function ConfirmarEmail() {
       <div className="selo-ok envelope" aria-hidden="true"><Icone nome="email" tamanho={34} espessura={2} /></div>
       <h1 className="titulo centro">Confirme seu e-mail</h1>
       <p className="subtitulo centro">
-        Enviamos um link para <strong className="email-confirmar">{email || '...'}</strong>.
-        Abra e clique nele: assim que você confirmar, esta tela entra sozinha.
+        Enviamos um link de confirmação para <strong className="email-confirmar">{email || '...'}</strong>.
       </p>
 
+      {/* aria-live pro leitor de tela ler sozinho qnd isso mudar */}
       <div className="esperando" role="status" aria-live="polite">
         <span className="bolinha-pulsando" aria-hidden="true" />
-        Esperando a confirmação...
+        Aguardando confirmação
       </div>
 
       {aviso && <p role="status" className="centro margem-topo">{aviso}</p>}

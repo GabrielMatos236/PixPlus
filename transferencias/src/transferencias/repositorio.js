@@ -1,18 +1,19 @@
 import { pool } from '../db.js'
 
-// Tudo que Transferências grava ou lê no próprio banco passa por aqui.
-// O ciclo de vida de uma transferência:
+// td q o transferencias grava ou le no proprio banco passa por aqui
+// o ciclo de vida de uma transferencia
 //
 //   criarPendente ──► (chama Contas) ──► concluir  → status concluida + evento na outbox
 //                                    └─► falhar    → status falhou + motivo
 //
-// Se Contas estiver fora do ar, nenhum dos dois roda e ela fica pendente.
-// A rotina de pendentes (src/pendentes) reprocessa essas.
+// se o contas tiver fora do ar nenhum dos dois roda e ela fica pendente
+// a rotina de pendentes (src/pendentes) reprocessa essas depois
 
-// O Postgres recusa (com erro, que virava 500) um id que não tem formato de UUID.
-// Conferir antes deixa "GET /transferencias/abc" responder 404.
+// o postgres recusa (com erro, q virava 500) id q n tem formato de uuid
+// conferindo antes o "GET /transferencias/abc" responde 404
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+// cria a transferencia, o status comeca como 'pendente' pelo DEFAULT da tabela
 export async function criarPendente({
   chaveIdempotencia,
   usuarioOrigem,
@@ -32,12 +33,13 @@ export async function criarPendente({
   return rows[0]
 }
 
-// Muda o status para concluida e grava o evento na outbox NA MESMA TRANSAÇÃO.
-// Ou entram os dois, ou nenhum: nunca existe Pix concluído sem aviso,
-// nem aviso de um Pix que não concluiu.
+// muda o status pra concluida e grava o evento na outbox NA MSM TRANSAÇÃO
+// ou entram os dois ou nenhum, entao nunca existe pix concluido sem aviso
+// nem aviso de um pix q n concluiu. isso é o padrao transactional outbox
+// (o worker le a outbox dps e entrega o evento pro notificacoes)
 //
-// O "WHERE status = 'pendente'" impede concluir duas vezes. Se a transferência
-// já saiu de pendente, nada é gravado e a função devolve null.
+// o "WHERE status = 'pendente'" impede concluir duas vezes. se a transferencia
+// ja saiu de pendente nada é gravado e a função devolve null
 export async function concluir(id) {
   const client = await pool.connect()
   try {
@@ -55,15 +57,15 @@ export async function concluir(id) {
       return null
     }
 
-    // Os seis campos do contrato (docs/contratos.md, "Evento transferencia.concluida").
-    // Notificações recusa o evento se faltar algum.
+    // os seis campos do contrato (docs/contratos.md, "Evento transferencia.concluida")
+    // o notificacoes recusa o evento se faltar algum
     const dados = {
       transferencia_id: transferencia.id,
       usuario_origem: transferencia.usuario_origem,
       usuario_destino: transferencia.usuario_destino,
       chave_destino: transferencia.chave_destino,
       valor: transferencia.valor,
-      concluida_em: transferencia.atualizada_em.toISOString(), // o trigger acabou de gravar now()
+      concluida_em: transferencia.atualizada_em.toISOString(), // o trigger acabou de gravar o now() aqui
     }
     await client.query(
       `INSERT INTO outbox (tipo, dados) VALUES ('transferencia.concluida', $1)`,
@@ -80,8 +82,8 @@ export async function concluir(id) {
   }
 }
 
-// Contas recusou (saldo insuficiente, conta sumiu). Grava o motivo para o
-// GET /transferencias/:id mostrar depois. Mesma trava de status do concluir.
+// o contas recusou (saldo insuficiente, conta sumiu), grava o motivo pro
+// GET /transferencias/:id mostrar depois. msm trava de status do concluir
 export async function falhar(id, motivo) {
   const { rows } = await pool.query(
     `UPDATE transferencia SET status = 'falhou', motivo_falha = $2
@@ -92,8 +94,8 @@ export async function falhar(id, motivo) {
   return rows[0] ?? null
 }
 
-// Repetição de um Pix: mesma chave do mesmo usuário (UNIQUE no banco).
-// A chave é de cada usuário: a mesma chave usada por outra pessoa é outro Pix.
+// repetição de um pix = msm chave do msm usuario (UNIQUE no banco)
+// a chave é de cada usuario, a msm chave usada por outra pessoa é outro pix
 export async function buscarPorChaveIdempotencia(usuarioOrigem, chaveIdempotencia) {
   const { rows } = await pool.query(
     'SELECT * FROM transferencia WHERE usuario_origem = $1 AND chave_idempotencia = $2',
@@ -107,13 +109,14 @@ export async function buscarPorId(id) {
   const { rows } = await pool.query('SELECT * FROM transferencia WHERE id = $1', [id])
   return rows[0] ?? null
 }
-// ─── Rotina de pendentes ─────────────────────────────────────
+
+// ----- rotina de pendentes -----
 //
-// Pega até `lote` transferências pendentes paradas há mais de 1 minuto e
-// RESERVA cada uma: o UPDATE grava atualizada_em = agora, então nenhuma réplica
-// volta a pegá-la antes de mais 1 minuto. O FOR UPDATE SKIP LOCKED faz duas
-// réplicas rodando ao mesmo tempo pegarem lotes diferentes, sem esperar uma
-// pela outra. Nenhum lock fica preso enquanto a rotina chama Contas.
+// pega ate `lote` transferencias pendentes paradas a mais de 1 minuto e
+// RESERVA cada uma, o UPDATE grava atualizada_em = agora entao nenhuma replica
+// pega ela de novo antes de mais 1 minuto. o FOR UPDATE SKIP LOCKED faz duas
+// replicas rodando ao msm tempo pegarem lotes diferentes sem uma esperar
+// a outra (pula as linhas q ja tao travadas). nenhum lock fica preso enquanto a rotina chama o contas
 export async function reservarPendentes(lote = 50) {
   const { rows } = await pool.query(
     `UPDATE transferencia SET atualizada_em = now()

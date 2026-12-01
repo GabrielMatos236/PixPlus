@@ -1,6 +1,6 @@
-# Roda os testes automatizados do Auth num banco separado (auth_test),
-# dentro do mesmo container auth-db. O banco de desenvolvimento não é tocado.
-# Uso, na pasta auth:  .\test.ps1
+# roda os testes automatizados do auth num banco separado (auth_test),
+# dentro do msm container auth-db. o banco de desenvolvimento n é mexido
+# uso, na pasta auth  .\test.ps1
 
 $raiz = Join-Path $PSScriptRoot '..'
 $linha = Select-String -Path (Join-Path $raiz '.env') -Pattern '^AUTH_DB_PASSWORD=(.*)$'
@@ -10,12 +10,13 @@ if (-not $linha) {
 }
 $senha = $linha.Matches[0].Groups[1].Value.Trim()
 
-# Cria o banco auth_test na primeira vez. Se já existir, o erro é ignorado.
+# cria o banco auth_test na primeira vez. se ja existir da erro e o *> $null esconde
 Push-Location $raiz
 docker compose exec -T auth-db createdb -U auth auth_test *> $null
 Pop-Location
 
 $env:DATABASE_URL = "postgres://auth:$senha@localhost:5433/auth_test"
+# segredo fake so pros testes, n precisa ser o de vdd
 $env:JWT_SECRET = 'segredo-so-para-os-testes-automatizados'
 Set-Location $PSScriptRoot
 npm test

@@ -1,3 +1,5 @@
+# oq n entra na imagem docker. o node_modules é instalado la dentro pelo npm ci,
+# e teste e script do windows n servem pra nada em producao
 node_modules
 test
 *.ps1

@@ -1,15 +1,17 @@
+// testes da rotina q termina os pix q ficaram pendentes (contas caiu no meio)
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { criarContasFalso } from './contasFalso.js'
 
+// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// O Contas falso sobe primeiro: o config.js lê CONTAS_URL na hora do import.
+// o contas falso sobe primeiro pq o config.js le o CONTAS_URL na hora do import
 const contas = await criarContasFalso()
 process.env.CONTAS_URL = contas.url
 
@@ -19,8 +21,8 @@ const { reprocessarPendentes } = await import('../src/pendentes/rotina.js')
 let maria
 let joao
 
-// Grava uma transferência pendente "parada" há `idadeSegundos`.
-// Direto no INSERT: o trigger só mexe em atualizada_em nos UPDATEs.
+// grava uma transferencia pendente "parada" a `idadeSegundos`
+// direto no INSERT pq o trigger so mexe no atualizada_em nos UPDATEs
 async function pendente({ valor = 100, idadeSegundos = 120 } = {}) {
   const { rows: [t] } = await pool.query(
     `INSERT INTO transferencia
@@ -75,7 +77,7 @@ test('pendente parada há mais de 1 minuto: a rotina conclui e grava o evento do
 
 test('Contas já tinha movido o dinheiro: a rotina só conclui, sem debitar de novo', async () => {
   const t = await pendente({ valor: 2500 })
-  // O POST original chegou a mover o dinheiro, mas caiu antes de gravar "concluida".
+  // o POST original chegou a mover o dinheiro mas caiu antes de gravar "concluida"
   contas.marcarComoMovida(t.id)
   maria.saldo = 7500
   joao.saldo = 2500
@@ -119,7 +121,7 @@ test('Contas ainda fora do ar: continua pendente e só volta daqui a 1 minuto', 
   assert.equal(resumo.continuamPendentes, 1)
   assert.equal((await buscar(t.id)).status, 'pendente')
 
-  // Rodando de novo logo em seguida, ela não é pega: foi "reservada" agora.
+  // rodando de novo logo em seguida ela n é pega, pq foi "reservada" agora
   contas.estado.movimentacaoForaDoAr = false
   const deNovo = await reprocessarPendentes()
   assert.equal(deNovo.reservadas, 0)

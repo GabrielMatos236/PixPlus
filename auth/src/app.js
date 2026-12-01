@@ -8,29 +8,34 @@ import { criarVerificadorFirebase } from './firebase/verificador.js'
 import { tratarErros } from './erros.js'
 import { recusarCaractereNulo } from './caractereNulo.js'
 
-// Monta o app sem abrir porta. Assim os testes usam o mesmo app sem subir servidor.
-// Os testes passam um verificador do Firebase falso; em produção vale o de verdade.
+// monta o app sem abrir porta, assim os testes usam o msm app sem precisar subir servidor
+// nos testes passa um verificador do firebase falso, em producao vale o de vdd
+// (isso é injeção de dependencia, da pra trocar a peça sem mexer no resto)
 export function criarApp({
   verificarTokenFirebase = criarVerificadorFirebase(config.FIREBASE_PROJECT_ID),
 } = {}) {
   const app = express()
-  app.disable('x-powered-by') // não anuncia que é Express
+  app.disable('x-powered-by') // tira o cabeçalho q fala q é express, n tem pq contar isso pra atacante
   app.use(cors({
-    origin: config.CORS_ORIGINS, // só as origens da lista
+    origin: config.CORS_ORIGINS, // so as origens da lista podem chamar a api pelo navegador
     optionsSuccessStatus: 200,
   }))
+  // le o corpo em json. limite de 10kb pra ninguem mandar um corpo gigante e travar o servico
   app.use(express.json({ limit: '10kb' }))
-  app.use(recusarCaractereNulo) // logo depois do JSON: o corpo já está lido
+  app.use(recusarCaractereNulo) // tem q vir logo dps do json, ai o corpo ja ta lido
 
+  // rota de saude, serve pra saber se o servico ta de pé e se o banco responde
   app.get('/auth/saude', async (req, res) => {
     await pool.query('SELECT 1')
     res.json({ servico: 'auth', banco: true })
   })
 
+  // cadastro/login com senha e as rotas do firebase
   app.use(rotasUsuarios)
   app.use(criarRotasFirebase(verificarTokenFirebase))
 
+  // se chegou aqui nenhuma rota pegou, entao 404
   app.use((req, res) => res.status(404).json({ erro: 'rota não encontrada' }))
-  app.use(tratarErros) // sempre o último
+  app.use(tratarErros) // middleware de erro sempre por ultimo, senao n pega os erros das rotas
   return app
 }

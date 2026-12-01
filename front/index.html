@@ -3,12 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/zync-icone-app.svg" />
+    <!-- viewport pro app ficar certo no celular, sem isso o navegador mostra tudo miniatura -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- fonte poppins do google fonts, o preconnect adianta a conexao pra carregar mais rapido -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Zync</title>
   </head>
   <body>
+    <!-- o react desenha o app inteiro dentro dessa div (ver main.jsx) -->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

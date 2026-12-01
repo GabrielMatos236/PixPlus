@@ -1,3 +1,4 @@
+// testes do retry, o contas falha algumas vezes e o transferencias tenta de novo
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -5,13 +6,14 @@ import request from 'supertest'
 import jwt from 'jsonwebtoken'
 import { criarContasFalso } from './contasFalso.js'
 
+// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// O Contas falso sobe primeiro: o config.js lê CONTAS_URL na hora do import.
+// o contas falso sobe primeiro pq o config.js le o CONTAS_URL na hora do import
 const contas = await criarContasFalso()
 process.env.CONTAS_URL = contas.url
 
@@ -109,11 +111,11 @@ test('Contas moveu o dinheiro mas passou dos 2 s: a nova tentativa só confirma,
 })
 
 test('Contas move o dinheiro mas demora nas 3 tentativas: 202 pendente, não 503 (o Pix existe)', async () => {
-  // O caso do teste de queda de réplica: Contas sob carga faz o trabalho e
-  // responde tarde demais. Antes o cliente via 503 "indisponível" com o
-  // dinheiro já debitado; agora vê "Pix em processamento" e a rotina conclui.
-  // Toda chamada demora 2,3 s (passa do limite de 2 s). A 1ª move o dinheiro
-  // depois que o cliente já desistiu; as outras só confirmam, também tarde.
+  // o caso do teste de queda de replica, o contas sob carga faz o trabalho e
+  // responde tarde demais. antes o cliente via 503 "indisponivel" com o
+  // dinheiro ja debitado, agora ve "pix em processamento" e a rotina conclui
+  // toda chamada demora 2,3s (passa do limite de 2s). a 1a move o dinheiro
+  // dps q o cliente ja desistiu, as outras so confirmam, tb atrasadas
   contas.estado.aoMovimentar = () => new Promise((resolve) => setTimeout(resolve, 2300))
 
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 2500 })

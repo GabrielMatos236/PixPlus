@@ -1,3 +1,5 @@
+// testes do PATCH (trocar chave) e do DELETE (encerrar conta)
+// obs esse arquivo importa o app direto, sem a trava de banco do apoio.js
 import { describe, it, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -9,7 +11,7 @@ import { config } from '../src/config.js'
 
 const app = criarApp()
 
-// Gera um token JWT válido pro usuário de teste
+// gera um jwt valido pro usuario de teste, igual o auth faria
 function gerarToken(usuarioId) {
   return jwt.sign({ sub: usuarioId }, config.JWT_SECRET, {
     algorithm: 'HS256',
@@ -163,7 +165,7 @@ describe('Conta encerrada', () => {
     await pool.query('DELETE FROM lancamento')
     await pool.query('DELETE FROM conta')
 
-    // Cria conta e encerra ela
+    // cria a conta e ja encerra ela
     const { rows: [conta] } = await pool.query(
       `INSERT INTO conta (usuario_id, chave_pix)
        VALUES ($1, $2) RETURNING id`,
@@ -172,7 +174,7 @@ describe('Conta encerrada', () => {
     contaId = conta.id
     token = gerarToken(usuarioId)
 
-    // Encerra a conta
+    // encerra a conta
     await pool.query(
       `UPDATE conta SET encerrada_em = NOW() WHERE id = $1`,
       [contaId],

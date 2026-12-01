@@ -5,12 +5,12 @@ import { diaRelativo, hora } from '../formatar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 
-// A notificação só tem o texto ("Você recebeu um Pix de R$ 25,00."); o título e
-// o ícone saem dele.
+// a notificação do back so tem o texto ("Você recebeu um Pix de R$ 25,00.") entao
+// o titulo e o icone a gente descobre procurando palavra no texto com regex
 function tipoDoAviso(mensagem) {
   if (/recebeu/i.test(mensagem)) return { titulo: 'Pix recebido', icone: 'receber' }
   if (/enviou/i.test(mensagem)) return { titulo: 'Pix enviado', icone: 'enviar' }
-  return { titulo: 'Aviso', icone: 'sino' }
+  return { titulo: 'Notificação', icone: 'sino' }
 }
 
 export default function Notificacoes() {
@@ -25,11 +25,11 @@ export default function Notificacoes() {
       setAvisos(notificacoes)
     } catch (err) {
       if (err.status === 401) sair()
-      else setErro('Não deu para carregar as notificações agora. Tente de novo em instantes.')
+      else setErro('Não foi possível carregar as notificações')
     }
   }, [sair])
 
-  // aviso novo chega a qualquer momento (outbox → worker): confere a cada 10 s
+  // aviso novo pode chegar a qualquer hora (outbox e worker), entao confere a cada 10s
   useEffect(() => {
     async function primeiraCarga() {
       await carregar()
@@ -39,10 +39,12 @@ export default function Notificacoes() {
     return () => clearInterval(timer)
   }, [carregar])
 
+  // clicou no aviso, marca como lido com PATCH. se ja ta lido nem chama a api
   async function marcarLida(aviso) {
     if (aviso.lida) return
     try {
       const nova = await chamar(`/notificacoes/${aviso.id}`, { metodo: 'PATCH', corpo: { lida: true } })
+      // troca so o aviso q mudou na lista, usando a versao q o back devolveu
       setAvisos((lista) => lista.map((a) => (a.id === nova.id ? nova : a)))
     } catch (err) {
       if (err.status === 401) sair()
@@ -50,7 +52,7 @@ export default function Notificacoes() {
     }
   }
 
-  // Não existe rota "marcar todas": um PATCH por aviso não lido, todos juntos
+  // n existe rota de "marcar todas" no back, entao manda um PATCH por aviso n lido, todos em paralelo
   async function marcarTodas() {
     setMarcando(true)
     await Promise.all(avisos.filter((a) => !a.lida).map(marcarLida))
@@ -76,7 +78,7 @@ export default function Notificacoes() {
 
       {erro && <p role="alert">{erro}</p>}
       {avisos === null && !erro && <p className="carregando">Carregando...</p>}
-      {avisos?.length === 0 && <p className="vazio">Nenhuma notificação ainda. Os avisos de Pix aparecem aqui.</p>}
+      {avisos?.length === 0 && <p className="vazio">Nenhuma notificação</p>}
 
       <ul className="lista-avisos">
         {avisos?.map((a, i) => {

@@ -1,3 +1,4 @@
+// testes de entrada esquisita ou maliciosa, tudo tem q virar 400/401 e nunca 500
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -14,7 +15,7 @@ after(async () => {
   await pool.end()
 })
 
-// O Postgres recusa \u0000 em TEXT. Antes da trava, isso estourava no INSERT/SELECT e virava 500.
+// o postgres recusa \u0000 em TEXT. antes da trava isso estourava no INSERT/SELECT e virava 500
 test('chave Pix com caractere nulo devolve 400, não 500', async () => {
   const maria = novoUsuario()
   const resposta = await request(app)
@@ -26,7 +27,7 @@ test('chave Pix com caractere nulo devolve 400, não 500', async () => {
 })
 
 test('busca interna com caractere nulo na query devolve 400, não 500', async () => {
-  // Transferências entendia o 500 daqui como "Contas fora do ar" e devolvia 503.
+  // o transferencias entendia o 500 daqui como "contas fora do ar" e devolvia 503
   const resposta = await request(app).get('/interno/contas?chave=x%00y')
   assert.equal(resposta.status, 400)
 })
@@ -40,7 +41,7 @@ test('caminho com % inválido devolve 400, não 500', async () => {
   assert.equal(resposta.body.erro, 'caminho inválido')
 })
 
-// ─── Token com sub que não é UUID (QA 26/11): 401, não 500 ──────────────────
+// ----- token com sub que não é uuid (qa 26/11), 401, não 500 -----
 
 test('token assinado com o nosso segredo, mas sub que não é UUID: 401 em todas as rotas', async () => {
   const token = jwt.sign({ sub: 'nao-sou-uuid' }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' })

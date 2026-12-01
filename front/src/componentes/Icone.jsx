@@ -1,5 +1,6 @@
-// Ícones de linha do design (traço de 1,8 px), todos 24×24.
-// Uso: <Icone nome="sino" />  ·  <Icone nome="olho" tamanho={22} />
+// icones de linha do design (traço de 1,8px), todos 24x24
+// usa assim <Icone nome="sino" /> ou <Icone nome="olho" tamanho={22} />
+// fizemos os icones na mao em svg pra n precisar instalar biblioteca de icone
 const TRACOS = {
   voltar: <><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></>,
   email: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
@@ -27,6 +28,8 @@ const TRACOS = {
   lixeira: <><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13" /><path d="M9 7V4h6v3" /></>,
 }
 
+// o stroke="currentColor" faz o icone pegar a cor do texto em volta, ai muda de cor pelo css
+// aria-hidden pq icone é so enfeite, quem descreve o botao é o aria-label dele
 export default function Icone({ nome, tamanho = 20, espessura = 1.8 }) {
   return (
     <svg

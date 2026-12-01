@@ -6,26 +6,28 @@ import { tratarErros } from './erros.js'
 import { recusarCaractereNulo } from './caractereNulo.js'
 import { rotasTransferencias } from './transferencias/rotas.js'
 
-// Monta o app sem abrir porta. Assim os testes usam o mesmo app sem subir servidor.
+// monta o app sem abrir porta, assim os testes usam o msm app sem subir servidor
 export function criarApp() {
   const app = express()
-  app.disable('x-powered-by') // não anuncia que é Express
+  app.disable('x-powered-by') // n conta pra ninguem q é express
   app.use(cors({
-    origin: config.CORS_ORIGINS, // só as origens da lista
+    origin: config.CORS_ORIGINS, // so as origens da lista chamam pelo navegador
     optionsSuccessStatus: 200,
   }))
+  // le o corpo em json, limite de 10kb pra ninguem mandar um corpo gigante
   app.use(express.json({ limit: '10kb' }))
-  app.use(recusarCaractereNulo) // logo depois do JSON: o corpo já está lido
+  app.use(recusarCaractereNulo) // tem q vir logo dps do json, ai o corpo ja ta lido
 
   app.get('/transferencias/saude', async (req, res) => {
     await pool.query('SELECT 1')
     res.json({ servico: 'transferencias', banco: true })
   })
 
-  // Depois da saúde: as rotas do Pix exigem token, a saúde não.
+  // vem dps da saude pq as rotas do pix exigem token e a saude n
   app.use(rotasTransferencias)
 
   app.use((req, res) => res.status(404).json({ erro: 'rota não encontrada' }))
-  app.use(tratarErros) // sempre o último
+  // nenhuma rota pegou ali em cima vira 404, e o de erro sempre por ultimo
+  app.use(tratarErros)
   return app
 }

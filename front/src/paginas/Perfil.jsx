@@ -9,6 +9,8 @@ import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 import BarraNavegacao from '../componentes/BarraNavegacao'
 
+// item do menu do perfil. se tem "para" vira link de navegação, se n vira botao com onClick
+// "perigo" deixa o icone vermelho (usado no encerrar conta)
 function ItemMenu({ para, icone, children, onClick, perigo }) {
   const conteudo = (
     <>
@@ -27,13 +29,13 @@ export default function Perfil() {
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
 
-  // "Segurança e senha": o Firebase manda o link para criar uma senha nova
+  // redefinir senha, quem manda o link por e-mail é o firebase (a senha nem fica com a gente)
   async function redefinirSenha() {
     setErro('')
     setAviso('')
     try {
       await sendPasswordResetEmail(auth, usuario.email)
-      setAviso(`Enviamos para ${usuario.email} um link para criar uma senha nova.`)
+      setAviso(`Enviamos um link de redefinição para ${usuario.email}`)
     } catch (err) {
       setErro(mensagemFirebase(err))
     }
@@ -56,6 +58,7 @@ export default function Perfil() {
         <span>{usuario.email}</span>
       </div>
 
+      {/* quem encerrou a conta ainda ve o perfil, por isso os dados da conta so aparecem se tiver conta */}
       <dl className="cartao-dados">
         {conta && (
           <div><dt>Chave Pix</dt><dd>{conta.chave_pix}</dd></div>
@@ -69,7 +72,7 @@ export default function Perfil() {
       <nav className="menu-perfil" aria-label="Opções do perfil">
         {conta && <ItemMenu para="/chaves" icone="chave">Minhas chaves Pix</ItemMenu>}
         <ItemMenu para="/avisos" icone="sino">Notificações</ItemMenu>
-        <ItemMenu icone="cadeado" onClick={redefinirSenha}>Segurança e senha</ItemMenu>
+        <ItemMenu icone="cadeado" onClick={redefinirSenha}>Redefinir senha</ItemMenu>
         {conta && <ItemMenu para="/encerrar" icone="lixeira" perigo>Encerrar conta</ItemMenu>}
       </nav>
       {aviso && <p role="status" className="margem-topo">{aviso}</p>}

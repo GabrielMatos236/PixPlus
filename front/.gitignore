@@ -1,4 +1,4 @@
-# Logs
+# arquivos de log, n tem pq ir pro git
 logs
 *.log
 npm-debug.log*
@@ -7,12 +7,14 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# node_modules é gigante e o npm install recria. dist é o build
 node_modules
 dist
 dist-ssr
+# *.local pega o .env.local, q tem as chaves do firebase
 *.local
 
-# Editor directories and files
+# pastas e arquivos de config de editor
 .vscode/*
 !.vscode/extensions.json
 .idea

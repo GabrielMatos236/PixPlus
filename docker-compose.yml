@@ -1,4 +1,7 @@
+# sobe td o sistema com docker compose up. cada servico tem o seu banco (database per service)
+# os nomes aqui (auth-db, contas...) viram o endereço na rede interna do docker
 services:
+  # bancos, um postgres 16 pra cada servico
   auth-db:
     image: postgres:16
     environment:
@@ -6,10 +9,11 @@ services:
       POSTGRES_USER: auth
       POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
     ports:
-      - "5433:5432"
+      - "5433:5432" # porta do pc : porta do container, cada banco numa porta diferente no pc
 
     volumes:
-      - auth-data:/var/lib/postgresql/data
+      - auth-data:/var/lib/postgresql/data # volume pros dados n sumirem qnd o container reinicia
+    # o pg_isready diz se o banco ja ta aceitando conexao, os servicos esperam isso
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U auth -d auth"]
       interval: 5s
@@ -64,14 +68,17 @@ services:
       timeout: 3s
       retries: 10
 
+  # os servicos node, cada um é buildado pelo Dockerfile da propria pasta
   auth:
     build: ./auth
     environment:
+      # as senhas vem do .env, o ${...:-x} usa x se a variavel n existir
       DATABASE_URL: postgres://auth:${AUTH_DB_PASSWORD}@auth-db:5432/auth
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
       JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+    # so sobe dps q o banco passar no healthcheck
     depends_on:
       auth-db:
         condition: service_healthy
@@ -81,12 +88,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # porta de entrada de td, unico q fica exposto na porta 80
   nginx:
     image: nginx:1.27-alpine
     ports:
       - "80:80"
     volumes:
-      - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro # ro = so leitura
     depends_on:
       auth:
         condition: service_healthy
@@ -114,7 +122,7 @@ services:
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
       JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
-      CONTAS_URL: http://contas:3000
+      CONTAS_URL: http://contas:3000 # o transferencias chama o contas por aqui, pela rede interna
     depends_on:
       transferencias-db:
         condition: service_healthy
@@ -140,12 +148,14 @@ services:
       timeout: 3s
       retries: 10
 
+  # o worker usa a msm imagem do transferencias mas roda outro comando (o loop da outbox)
+  # e por isso n roda as migrations, quem roda é o transferencias
   worker-outbox:
     build: ./transferencias
     command: ["node", "src/worker/index.js"]
-    init: true
-    restart: unless-stopped
-    stop_grace_period: 5m
+    init: true # um mini init pra repassar o sinal de parar pro node direitinho
+    restart: unless-stopped # se cair sobe sozinho de novo
+    stop_grace_period: 5m # da ate 5 min pra ele terminar o lote antes de matar
     healthcheck:
       disable: true
     environment:
@@ -157,6 +167,7 @@ services:
       transferencias:
         condition: service_healthy
 
+# volumes nomeados, é onde os dados dos bancos ficam guardados (docker compose down -v apaga)
 volumes:
   auth-data:
   contas-data:

@@ -1,3 +1,6 @@
+// teste do pix cruzado com k6, A manda pra B e B manda pra A ao MSM tempo, 1000 vezes
+// é o cenario q dava deadlock antes do FOR NO KEY UPDATE no contas
+// no fim o saldo das duas contas tem q ser o msm do começo (cada par se anula)
 import http from 'k6/http'
 import { check, fail } from 'k6'
 import { Counter, Trend } from 'k6/metrics'
@@ -30,6 +33,7 @@ const tempo = new Trend('cruzado_tempo', true)
 export const options = {
   setupTimeout: '1m',
   teardownTimeout: '1m',
+  // deixa o http.batch mandar as 2 requisições juntas de vdd
   batch: 2,
   batchPerHost: 2,
   scenarios: {
@@ -44,11 +48,13 @@ export const options = {
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate==0'],
+    // 1000 pares e os 2000 pix concluidos, nenhum pode falhar
     cruzado_pares: ['count==1000'],
     cruzado_concluidos: ['count==2000'],
   },
 }
 
+// le o json da resposta sem quebrar o teste se vier algo q n é json
 function lerJson(resposta) {
   try {
     return resposta.json()
@@ -78,6 +84,7 @@ function consultarSaldo(usuario) {
   return corpo.saldo
 }
 
+// login nas duas contas e saldo inicial delas
 export function setup() {
   const usuarios = dados.usuarios.map((usuario) => {
     const resposta = http.post(
@@ -120,6 +127,7 @@ export function setup() {
   return { usuarios }
 }
 
+// monta a requisição de um pix no formato q o http.batch aceita
 function montarEnvio(origem, destino, sentido) {
   return {
     method: 'POST',
@@ -151,6 +159,7 @@ let falhaRegistrada = false
 export default function (dadosTeste) {
   const [contaA, contaB] = dadosTeste.usuarios
 
+  // http.batch dispara as duas em paralelo, a de A pra B e a de B pra A
   const respostas = http.batch([
     montarEnvio(contaA, contaB, 'a_para_b'),
     montarEnvio(contaB, contaA, 'b_para_a'),
@@ -201,6 +210,7 @@ export default function (dadosTeste) {
   })
 }
 
+// teardown roda uma vez no final, confere se os saldos voltaram pro valor inicial
 export function teardown(dadosTeste) {
   const [contaA, contaB] = dadosTeste.usuarios
 

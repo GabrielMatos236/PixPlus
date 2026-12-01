@@ -7,8 +7,8 @@ import { copiar } from '../copiar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 
-// Minhas chaves: mostra a chave da conta, copia e TROCA (PATCH /contas/{id}).
-// Cada conta Zync tem uma chave, então "cadastrar nova chave" do design virou "trocar chave".
+// minhas chaves, mostra a chave da conta, copia e TROCA (PATCH /contas/{id})
+// cada conta zync tem so uma chave, por isso o "cadastrar nova chave" do design virou "trocar chave"
 export default function Chaves() {
   const { conta, setConta, semConta, carregando, erro: erroSessao, sair } = useSessao()
   const [copiada, setCopiada] = useState(false)
@@ -25,25 +25,26 @@ export default function Chaves() {
   async function copiarChave() {
     const ok = await copiar(conta.chave_pix)
     setCopiada(ok)
-    if (!ok) setErro('Não deu para copiar. Selecione a chave e copie na mão.')
+    if (!ok) setErro('Não foi possível copiar a chave')
   }
 
   async function trocar(e) {
     e.preventDefault()
-    if (salvando) return
+    if (salvando) return // trava contra clique duplo
     setErro('')
     setAviso('')
     setSalvando(true)
     try {
+      // PATCH pq so muda um campo da conta, n substitui ela inteira
       const atualizada = await chamar(`/contas/${conta.id}`, { metodo: 'PATCH', corpo: { chave_pix: novaChave } })
-      setConta(atualizada)
+      setConta(atualizada) // atualiza a sessao com a conta q o back devolveu
       setNovaChave('')
       setTrocandoAberto(false)
       setCopiada(false)
-      setAviso(`Pronto: agora sua chave é ${atualizada.chave_pix}`)
+      setAviso('Chave Pix alterada')
     } catch (err) {
       if (err.status === 401) sair()
-      else setErro(err.message) // 409 "chave pix já cadastrada", 400 chave inválida...
+      else setErro(err.message) // 409 se a chave ja é de outra conta, 400 se a chave é invalida etc
     } finally {
       setSalvando(false)
     }
@@ -54,11 +55,11 @@ export default function Chaves() {
       <div className="barra-topo"><Voltar /></div>
       <span className="sobretitulo">Área Pix</span>
       <h1 className="titulo">Minhas chaves</h1>
-      <p className="subtitulo">Sua conta tem uma chave Pix.</p>
 
       <div className="cartao-chave">
         <span className="quadrado-icone pequeno"><Icone nome="chave" /></span>
         <div className="texto-chave">
+          {/* tipoDaChave adivinha pelo formato se é e-mail, cpf, celular... */}
           <span className="tipo-chave">{tipoDaChave(conta.chave_pix)}</span>
           <span className="valor-chave">{conta.chave_pix}</span>
           {copiada && <span className="copiada">Chave copiada</span>}
@@ -70,7 +71,7 @@ export default function Chaves() {
 
       <div className="caixa-info">
         <Icone nome="info" />
-        <p>A chave Pix é um apelido da sua conta. Quem tiver ela consegue te mandar dinheiro sem precisar de agência e conta.</p>
+        <p>Compartilhe sua chave para receber Pix.</p>
       </div>
 
       {aviso && <p role="status" className="margem-topo">{aviso}</p>}
@@ -82,10 +83,12 @@ export default function Chaves() {
         <form onSubmit={trocar} className="form-trocar">
           <div className="campo">
             <label htmlFor="nova-chave">Nova chave Pix</label>
-            <input id="nova-chave" placeholder="E-mail, CPF, celular ou o que preferir" maxLength={140}
+            {/* maxLength 140 é o msm limite q o back aceita pra chave */}
+            <input id="nova-chave" placeholder="E-mail, CPF ou celular" maxLength={140}
               value={novaChave} onChange={(e) => setNovaChave(e.target.value)} required autoFocus />
           </div>
-          <p className="nota">A chave antiga para de funcionar na hora: quem mandar Pix pra ela recebe "chave não encontrada".</p>
+          {/* a troca é na hora, quem mandar pix pra chave antiga recebe "chave nao encontrada" */}
+          <p className="nota">A chave atual deixará de funcionar.</p>
           <button type="submit" className="botao-principal" disabled={salvando}>
             {salvando ? 'Trocando...' : 'Trocar chave'}
           </button>

@@ -1,7 +1,9 @@
+// testes basicos, saude, 404 e se as rotas pedem token
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
 
+// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)

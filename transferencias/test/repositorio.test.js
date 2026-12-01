@@ -1,7 +1,9 @@
+// testes das funcoes do repositorio direto no banco, sem passar pela api
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
+// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
@@ -77,7 +79,8 @@ test('concluir duas vezes não grava o segundo evento', async () => {
 
 test('se a outbox falha, o status também não muda (mesma transação)', async () => {
   const t = await novaPendente()
-  // regra temporária que faz o INSERT na outbox falhar, depois do UPDATE do status
+  // regra temporaria q faz o INSERT na outbox falhar dps do UPDATE do status,
+  // pra provar q os dois voltam juntos (é a msm transação)
   await pool.query(`ALTER TABLE outbox ADD CONSTRAINT teste_quebra CHECK (tipo <> 'transferencia.concluida')`)
   try {
     await assert.rejects(repositorio.concluir(t.id))

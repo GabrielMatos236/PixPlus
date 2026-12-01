@@ -1,12 +1,14 @@
 import { z } from 'zod'
 import { ErroHttp } from '../erros.js'
 
-// Confere os dois dígitos verificadores do CPF (regra oficial da Receita).
+// confere os dois digitos verificadores do cpf (regra oficial da receita)
+// o front tem uma copia dessa conta so pra avisar na hora, mas quem vale é essa aqui
 export function cpfValido(cpf) {
   if (!/^\d{11}$/.test(cpf)) return false
-  if (/^(\d)\1{10}$/.test(cpf)) return false // 000.000.000-00, 111..., etc.
+  if (/^(\d)\1{10}$/.test(cpf)) return false // tudo igual tipo 000.000.000-00, 111... passa na conta mas é invalido
 
   const digitos = cpf.split('').map(Number)
+  // multiplica cada digito por um peso q vai diminuindo, soma tudo e tira o resto da divisão por 11
   const calcularDigito = (quantidade) => {
     let soma = 0
     for (let i = 0; i < quantidade; i++) soma += digitos[i] * (quantidade + 1 - i)
@@ -17,11 +19,12 @@ export function cpfValido(cpf) {
   return calcularDigito(9) === digitos[9] && calcularDigito(10) === digitos[10]
 }
 
-// Mensagem para campo ausente ou com tipo errado (ex.: número no lugar de texto).
-// Sem isso o zod responde em inglês: "Invalid input: expected string, received undefined".
+// msg pra campo q n veio ou veio com tipo errado (ex numero no lugar de texto)
+// sem isso o zod responde em ingles "Invalid input: expected string, received undefined\"
 const texto = (campo) => z.string({ error: `${campo} é obrigatório e deve ser texto` })
 
-// Os mesmos campos valem no cadastro com senha e no primeiro acesso pelo Firebase.
+// os msm campos valem no cadastro com senha e no primeiro acesso pelo firebase
+// o zod ja limpa os dados (trim, minusculo no e-mail, tira ponto do cpf) alem de validar
 export const campoNome = texto('nome').trim().min(2, 'nome muito curto').max(100, 'nome muito longo')
 const campoEmail = texto('email').trim().toLowerCase().pipe(z.email('e-mail inválido'))
 const campoCpf = texto('cpf')
@@ -30,6 +33,7 @@ const campoCpf = texto('cpf')
 
 const corpoObjeto = { error: 'o corpo precisa ser um objeto JSON' }
 
+// regras do corpo do POST /auth/cadastro
 export const esquemaCadastro = z.object({
   nome: campoNome,
   email: campoEmail,
@@ -44,15 +48,17 @@ export const esquemaLogin = z.object({
   senha: texto('senha').min(1, 'informe a senha').max(128, 'senha muito longa'),
 }, corpoObjeto)
 
-// POST /auth/firebase. Nome e CPF só são usados no primeiro acesso.
+// POST /auth/firebase. nome e cpf so sao usados no primeiro acesso, por isso optional
 export const esquemaFirebase = z.object({
   idToken: texto('idToken').min(1, 'informe o idToken').max(5000, 'idToken muito longo'),
   nome: campoNome.optional(),
   cpf: campoCpf.optional(),
 }, corpoObjeto)
 
+// roda o esquema no corpo. se der problema junta td numa lista { campo, mensagem } e joga 400
+// se der certo devolve os dados ja limpos pelo zod
 export function validar(esquema, corpo) {
-  // No Express 5, uma requisição sem corpo chega com req.body undefined.
+  // no express 5 uma requisição sem corpo chega com req.body undefined, por isso o ?? {}
   const validacao = esquema.safeParse(corpo ?? {})
   if (!validacao.success) {
     const detalhes = validacao.error.issues.map((problema) => ({

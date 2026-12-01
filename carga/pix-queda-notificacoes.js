@@ -1,3 +1,6 @@
+// teste com k6 da etapa 4, 1000 pix enquanto o servico de notificacoes ta derrubado
+// o pix tem q continuar funcionando (o evento fica guardado na outbox)
+// e qnd o notificacoes voltar todos os avisos tem q chegar
 import http from 'k6/http'
 import { check, fail } from 'k6'
 import { Counter, Trend } from 'k6/metrics'
@@ -40,10 +43,11 @@ export const options = {
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate==0'],
-    queda_pix_concluidos: ['count==1000'],
+    queda_pix_concluidos: ['count==1000'], // os 1000 pix tem q concluir msm sem notificacoes
   },
 }
 
+// le o json da resposta sem quebrar o teste se vier algo q n é json
 function lerJson(resposta) {
   try {
     return resposta.json()
@@ -101,6 +105,7 @@ export function setup() {
   }
 }
 
+// so loga o primeiro erro, pra n encher o terminal com 1000 msgs iguais
 let falhaRegistrada = false
 
 export default function (dadosTeste) {

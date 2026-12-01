@@ -1,7 +1,9 @@
+// testes das regras q ficam no proprio banco (UNIQUE, CHECK, trigger, SKIP LOCKED)
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
+// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
@@ -10,6 +12,7 @@ if (!nomeBanco.endsWith('_test')) {
 
 const { pool } = await import('../src/db.js')
 
+// codigos de erro do postgres, 23505 é UNIQUE violado e 23514 é CHECK violado
 const VIOLOU_UNICA = '23505'
 const VIOLOU_CHECK = '23514'
 
@@ -58,7 +61,7 @@ after(async () => {
   await pool.end()
 })
 
-// ─── transferencia ───────────────────────────────────────────
+// ----- transferencia -----
 
 test('transferência nasce pendente, sem motivo de falha', async () => {
   const t = await inserirTransferencia(novaTransferencia())
@@ -119,8 +122,8 @@ test('status falhou exige motivo, e só ele pode ter motivo', async () => {
 
 test('qualquer UPDATE atualiza atualizada_em sozinho', async () => {
   const t = await inserirTransferencia(novaTransferencia())
-  // finge que a última mudança foi 5 minutos atrás; desliga o trigger um instante,
-  // senão ele mesmo trocaria esse valor por now()
+  // finge q a ultima mudança foi 5 minutos atras, desliga o trigger um instante
+  // senao ele msm ia trocar esse valor por now()
   await pool.query('ALTER TABLE transferencia DISABLE TRIGGER transferencia_atualizada_em')
   await pool.query(
     `UPDATE transferencia SET atualizada_em = now() - interval '5 minutes' WHERE id = $1`,
@@ -128,7 +131,7 @@ test('qualquer UPDATE atualiza atualizada_em sozinho', async () => {
   )
   await pool.query('ALTER TABLE transferencia ENABLE TRIGGER transferencia_atualizada_em')
 
-  // um UPDATE que nem cita a coluna, como o código da etapa 2 vai fazer
+  // um UPDATE q nem cita a coluna, igual o codigo da etapa 2 faz
   const { rows } = await pool.query(
     `UPDATE transferencia SET status = 'concluida' WHERE id = $1
      RETURNING atualizada_em > now() - interval '1 second' AS recente`,
@@ -137,7 +140,7 @@ test('qualquer UPDATE atualiza atualizada_em sozinho', async () => {
   assert.equal(rows[0].recente, true)
 })
 
-// ─── outbox ──────────────────────────────────────────────────
+// ----- outbox -----
 
 test('evento nasce pendente, disponível agora e sem tentativas', async () => {
   const { rows } = await pool.query(

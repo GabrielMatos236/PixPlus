@@ -5,10 +5,12 @@ import { chamar } from '../api'
 import { reais } from '../formatar'
 import { auth } from '../firebase'
 
-// "Minha conta": o U e o D do CRUD da conta no app.
-//   trocar chave Pix → PATCH  /contas/{id}
-//   encerrar conta   → DELETE /contas/{id}
+// tela antiga de "minha conta", era o U e o D do crud da conta no app
+//   trocar chave pix = PATCH  /contas/{id}
+//   encerrar conta   = DELETE /contas/{id}
 // (o C é a tela CriarChave e o R é a tela inicial)
+// obs essa tela n ta mais em rota nenhuma, o /conta agr redireciona pro perfil.
+// ela virou as telas Perfil, Chaves e EncerrarConta
 export default function MinhaConta() {
   const navegar = useNavigate()
   const [conta, setConta] = useState(null)
@@ -19,7 +21,7 @@ export default function MinhaConta() {
   const [trocando, setTrocando] = useState(false)
   const [avisoChave, setAvisoChave] = useState('')
 
-  // Encerrar é em dois passos: o primeiro clique só pede confirmação.
+  // encerrar é em dois passos, o primeiro clique so pede confirmação
   const [confirmando, setConfirmando] = useState(false)
   const [encerrando, setEncerrando] = useState(false)
 
@@ -38,7 +40,7 @@ export default function MinhaConta() {
         setSaldo(s.saldo)
       } catch (err) {
         if (err.status === 401) sair()
-        else if (err.status === 404) navegar('/') // sem conta: a tela inicial oferece criar
+        else if (err.status === 404) navegar('/') // sem conta, a tela inicial oferece criar
         else setErro(err.message)
       }
     }
@@ -58,10 +60,10 @@ export default function MinhaConta() {
       })
       setConta(atualizada)
       setNovaChave('')
-      setAvisoChave(`Pronto: agora sua chave é ${atualizada.chave_pix}`)
+      setAvisoChave('Chave Pix alterada')
     } catch (err) {
       if (err.status === 401) sair()
-      else setErro(err.message) // 409 "chave pix já cadastrada", 400 chave inválida...
+      else setErro(err.message) // 409 se a chave ja é de outra conta, 400 se é invalida etc
     } finally {
       setTrocando(false)
     }
@@ -73,11 +75,11 @@ export default function MinhaConta() {
     setEncerrando(true)
     try {
       await chamar(`/contas/${conta.id}`, { metodo: 'DELETE' })
-      // Sem conta ativa, a tela inicial mostra "Crie sua chave Pix" (dá pra abrir outra).
+      // sem conta ativa a tela inicial mostra o criar chave pix (da pra abrir outra)
       navegar('/', { replace: true })
     } catch (err) {
       if (err.status === 401) return sair()
-      // 422 "conta só pode ser encerrada com saldo zero": entrou dinheiro desde que a tela abriu
+      // 422 = entrou dinheiro dps q a tela abriu, ai o saldo n ta mais zero
       setErro(err.message)
       setConfirmando(false)
       const s = await chamar(`/contas/${conta.id}/saldo`).catch(() => null)
@@ -115,17 +117,15 @@ export default function MinhaConta() {
           </button>
         </form>
         {avisoChave && <p role="status">{avisoChave}</p>}
-        <p className="nota">A chave antiga para de funcionar na hora: quem mandar Pix pra ela recebe "chave não encontrada".</p>
+        <p className="nota">A chave atual deixará de funcionar.</p>
       </section>
 
       <section className="painel">
         <h2>Encerrar conta</h2>
-        <p className="nota">
-          O extrato fica guardado, mas a conta não recebe nem envia mais Pix. Depois, você pode abrir uma conta nova.
-        </p>
+        <p className="nota">A conta não poderá enviar nem receber Pix.</p>
         {!zerada && (
           <p className="nota">
-            Para encerrar, o saldo precisa estar zerado. Hoje ele é de <strong>{reais(saldo)}</strong>: envie por Pix antes.
+            O saldo precisa estar zerado para encerrar a conta. Saldo atual: <strong>{reais(saldo)}</strong>
           </p>
         )}
 
@@ -135,9 +135,9 @@ export default function MinhaConta() {
           </button>
         ) : (
           <div className="confirmacao">
-            <p>Tem certeza? Não dá para desfazer.</p>
+            <p>Esta ação não pode ser desfeita.</p>
             <button type="button" className="botao-perigo cheio" disabled={encerrando} onClick={encerrar}>
-              {encerrando ? 'Encerrando...' : 'Sim, encerrar'}
+              {encerrando ? 'Encerrando...' : 'Confirmar'}
             </button>
             <button type="button" className="link" disabled={encerrando} onClick={() => setConfirmando(false)}>
               Cancelar

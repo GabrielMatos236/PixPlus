@@ -8,6 +8,7 @@ import BarraNavegacao from '../componentes/BarraNavegacao'
 import Icone from '../componentes/Icone'
 import LinhaMovimento from '../componentes/LinhaMovimento'
 
+// bom dia, boa tarde ou boa noite conforme a hora do aparelho
 function saudacao() {
   const h = new Date().getHours()
   if (h < 12) return 'Bom dia'
@@ -15,8 +16,8 @@ function saudacao() {
   return 'Boa noite'
 }
 
-// Olho do saldo: lembra a escolha neste navegador (só conveniência; se o
-// navegador bloquear o armazenamento, volta a mostrar o saldo)
+// olhinho do saldo, lembra a escolha nesse navegador. é so conveniencia, se o
+// navegador bloquear o armazenamento cai no catch e volta a mostrar o saldo
 function lerMostrar() {
   try { return localStorage.getItem('mostrarSaldo') !== 'nao' } catch { return true }
 }
@@ -24,6 +25,7 @@ function gravarMostrar(mostrar) {
   try { localStorage.setItem('mostrarSaldo', mostrar ? 'sim' : 'nao') } catch { /* sem armazenamento */ }
 }
 
+// os botoes redondos de atalho, ficam numa lista pra gerar com map la embaixo
 const ATALHOS = [
   { para: '/pix', icone: 'enviar', rotulo: 'Pagar' },
   { para: '/receber', icone: 'receber', rotulo: 'Receber' },
@@ -38,12 +40,13 @@ export default function Inicio() {
   const [lancamentos, setLancamentos] = useState([])
   const [naoLidas, setNaoLidas] = useState(0)
   const [aviso, setAviso] = useState(null) // aviso novo que acabou de chegar
-  const [mostrar, setMostrar] = useState(lerMostrar)
+  const [mostrar, setMostrar] = useState(lerMostrar) // passa a funcao, ai so le o localStorage uma vez
   const [erro, setErro] = useState('')
-  const avisosVistos = useRef(null) // ids já vistos; null = ainda não carregou a primeira vez
+  const avisosVistos = useRef(null) // ids ja vistos, null = ainda n carregou a primeira vez
 
-  // Saldo, extrato e resumo vêm separados: se um falhar, os outros aparecem do
-  // mesmo jeito. O resumo só alimenta o "+ R$ X hoje", então erro nele não aparece.
+  // saldo, extrato e resumo vem separados, se um falhar os outros aparecem do msm jeito
+  // por isso allSettled e n Promise.all (o all falha tudo se uma falhar)
+  // o resumo so alimenta o "+ R$ X hoje", entao erro nele nem aparece
   const carregarConta = useCallback(async (c) => {
     const [s, e, r] = await Promise.allSettled([
       chamar(`/contas/${c.id}/saldo`),
@@ -58,14 +61,15 @@ export default function Inicio() {
     setErro(falha ? falha.reason.message : '')
   }, [sair])
 
-  // O aviso chega uns segundos depois do Pix (outbox → worker → Notificações),
-  // então a tela confere a cada 10 s. Aviso novo: mostra no topo e atualiza o saldo.
-  // Se Notificações estiver fora, a tela segue funcionando sem os avisos.
+  // o aviso chega uns segundos dps do pix (outbox, worker e dai notificacoes)
+  // entao a tela confere a cada 10s. aviso novo mostra no topo e atualiza o saldo
+  // se o servico de notificacoes tiver fora a tela continua funcionando, so fica sem os avisos
   const conferirAvisos = useCallback(async (c) => {
     try {
       const { notificacoes } = await chamar('/notificacoes?limite=20')
       setNaoLidas(notificacoes.filter((n) => !n.lida).length)
       const vistos = avisosVistos.current
+      // na primeira carga n mostra nada como "novo", senao td aviso antigo ia pular na tela
       const novos = vistos ? notificacoes.filter((n) => !n.lida && !vistos.has(n.id)) : []
       avisosVistos.current = new Set(notificacoes.map((n) => n.id))
       if (novos.length > 0) {
@@ -84,10 +88,10 @@ export default function Inicio() {
     }
     primeiraCarga()
     const timer = setInterval(() => conferirAvisos(conta), 10000)
-    return () => clearInterval(timer)
+    return () => clearInterval(timer) // para o polling qnd sai da tela
   }, [conta, carregarConta, conferirAvisos])
 
-  // o aviso some sozinho depois de 6 s
+  // o aviso some sozinho dps de 6s
   useEffect(() => {
     if (!aviso) return
     const timer = setTimeout(() => setAviso(null), 6000)
@@ -96,6 +100,7 @@ export default function Inicio() {
 
   if (carregando) return <p className="carregando">Carregando...</p>
   if (erroSessao) return <p role="alert">{erroSessao}</p>
+  // quem ainda n tem conta cai direto na tela de criar a chave pix
   if (semConta) return <CriarChave onCriada={contaCriada} onSair={sair} />
 
   const primeiroNome = usuario?.nome?.split(' ')[0] ?? ''
@@ -135,6 +140,7 @@ export default function Inicio() {
             <Icone nome={mostrar ? 'olho' : 'olhoFechado'} tamanho={22} />
           </button>
         </div>
+        {/* null = ainda carregando ou deu erro, ai mostra o traço */}
         <div className="valor-saldo">{saldo === null ? 'R$ —' : mostrar ? reais(saldo) : 'R$ ••••••'}</div>
         <div className="linha rodape-cartao">
           <span className="chave-cartao">Chave {conta.chave_pix}</span>
@@ -158,7 +164,7 @@ export default function Inicio() {
         </div>
         {erro && <p role="alert">{erro}</p>}
         {lancamentos.length === 0 && !erro && (
-          <p className="vazio">Nenhuma movimentação ainda. Que tal <Link to="/receber">fazer um depósito</Link>?</p>
+          <p className="vazio">Nenhuma movimentação</p>
         )}
         <ul className="lista-movimentos">
           {lancamentos.map((l) => <LinhaMovimento key={l.id} lancamento={l} destaque />)}

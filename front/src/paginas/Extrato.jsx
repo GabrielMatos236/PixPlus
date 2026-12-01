@@ -8,43 +8,47 @@ import Icone from '../componentes/Icone'
 import LinhaMovimento from '../componentes/LinhaMovimento'
 import BarraNavegacao from '../componentes/BarraNavegacao'
 
+// o id é o q vai no ?tipo= da api, vazio = sem filtro
 const FILTROS = [
   { id: '', rotulo: 'Tudo' },
   { id: 'credito', rotulo: 'Entradas' },
   { id: 'debito', rotulo: 'Saídas' },
 ]
-const POR_PAGINA = 20
+const POR_PAGINA = 20 // paginação, n traz o extrato inteiro de uma vez
 
-// "2026-11" → "nov"
+// "2026-11" vira "nov". usa o dia 15 meio dia pra fuso horario nenhum jogar pro mes do lado
 const mesCurto = (mes) =>
   new Date(`${mes}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
 
-// "Novembro de 2026"
+// tipo "Novembro de 2026", com a primeira letra maiuscula
 function mesAtual() {
   const texto = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   return texto[0].toUpperCase() + texto.slice(1)
 }
 
-// Baixar extrato: todas as páginas (de 100 em 100) num CSV que abre no Excel.
-// Ponto e vírgula e vírgula decimal: o padrão do Excel em português.
+// baixar extrato, pega todas as paginas (de 100 em 100) e monta um csv q abre no excel
+// usa ponto e virgula pra separar e virgula no decimal pq é o padrao do excel em portugues
 async function baixarCsv(contaId) {
   const linhas = [['data', 'descricao', 'outra conta', 'valor (R$)'].join(';')]
+  // o total de paginas so se sabe dps da primeira chamada, por isso ele é atualizado dentro do loop
   for (let pagina = 1, paginas = 1; pagina <= paginas; pagina++) {
     const e = await chamar(`/contas/${contaId}/extrato?pagina=${pagina}&limite=100`)
     paginas = e.paginas
     for (const l of e.lancamentos) {
+      // debito vira negativo e centavos vira reais so aqui na hora de exportar
       const valor = ((l.tipo === 'credito' ? 1 : -1) * l.valor / 100).toFixed(2).replace('.', ',')
       linhas.push([new Date(l.criado_em).toLocaleString('pt-BR'), descricao(l), l.contraparte ?? '', valor].join(';'))
     }
   }
-  // BOM (\uFEFF) no começo: o Excel entende que é UTF-8 e mostra os acentos certos
+  // o BOM (aquele caractere invisivel ali no comeco) faz o excel entender q é utf-8 e mostrar os acentos certo
   const arquivo = new Blob(['\uFEFF' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+  // truque pra baixar arquivo pelo navegador, cria um link temporario e clica nele
   const url = URL.createObjectURL(arquivo)
   const link = document.createElement('a')
   link.href = url
   link.download = `extrato-zync-${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
-  URL.revokeObjectURL(url)
+  URL.revokeObjectURL(url) // libera a memoria do blob
 }
 
 export default function Extrato() {
@@ -58,9 +62,10 @@ export default function Extrato() {
   const [baixando, setBaixando] = useState(false)
   const [erro, setErro] = useState('')
 
+  // 401 desloga, qualquer outro erro mostra na tela
   const tratarErro = useCallback((err) => (err.status === 401 ? sair() : setErro(err.message)), [sair])
 
-  // página 1 substitui a lista; as seguintes ("Carregar mais") somam no fim
+  // pagina 1 substitui a lista, as seguintes (botao "carregar mais") somam no fim
   const buscar = useCallback(async (contaId, tipo, numero) => {
     setBuscando(true)
     try {
@@ -87,6 +92,7 @@ export default function Extrato() {
     carregarResumo()
   }, [conta, tratarErro])
 
+  // roda de novo td vez q muda o filtro, ai volta pra pagina 1 com o filtro novo
   useEffect(() => {
     if (!conta) return
     async function primeiraPagina() {
@@ -110,14 +116,16 @@ export default function Extrato() {
     }
   }
 
+  // o resumo vem com os ultimos 6 meses, o ultimo da lista é o mes atual
   const doMes = resumo?.meses.at(-1)
+  // maior saida vira a barra mais alta do grafico. o 1 é pra n dividir por zero se td for 0
   const maiorSaida = Math.max(1, ...(resumo?.meses.map((m) => m.saidas) ?? [0]))
 
   return (
     <div className="tela com-barra">
       <div className="barra-topo">
         <Voltar />
-        <button type="button" className="botao-icone dourado" onClick={baixar} disabled={baixando} aria-label="Baixar extrato (planilha)">
+        <button type="button" className="botao-icone dourado" onClick={baixar} disabled={baixando} aria-label="Baixar extrato">
           <Icone nome="baixar" />
         </button>
       </div>
@@ -140,6 +148,7 @@ export default function Extrato() {
           <span className="rotulo-secao sem-margem">Saídas por mês</span>
           <div className="barras" role="img"
             aria-label={`Saídas dos últimos 6 meses: ${resumo.meses.map((m) => `${mesCurto(m.mes)} ${reais(m.saidas)}`).join(', ')}`}>
+            {/* grafico feito na mao com div, a altura de cada barra é proporcional a maior saida (max 96px, min 4px) */}
             {resumo.meses.map((m, i) => (
               <div key={m.mes} className="coluna" title={`${mesCurto(m.mes)}: ${reais(m.saidas)}`}>
                 <div className={i === resumo.meses.length - 1 ? 'barra atual' : 'barra'}
@@ -162,11 +171,12 @@ export default function Extrato() {
 
       {erro && <p role="alert" className="margem-topo">{erro}</p>}
       {lancamentos?.length === 0 && (
-        <p className="vazio">{filtro ? 'Nada por aqui com esse filtro.' : 'Nenhuma movimentação ainda.'}</p>
+        <p className="vazio">{filtro ? 'Nenhuma movimentação encontrada' : 'Nenhuma movimentação'}</p>
       )}
 
       <ul className="lista-movimentos extrato">
         {lancamentos?.map((l, i) => {
+          // so poe o cabeçalho do dia qnd o lancamento é de um dia diferente do anterior
           const dia = diaRelativo(l.criado_em)
           const novoDia = i === 0 || diaRelativo(lancamentos[i - 1].criado_em) !== dia
           return (
@@ -189,7 +199,8 @@ export default function Extrato() {
   )
 }
 
-// O cabeçalho do dia ("HOJE", "ONTEM", "1 DE NOV") entra antes do primeiro lançamento daquele dia
+// o cabeçalho do dia ("HOJE", "ONTEM", "1 DE NOV") entra antes do primeiro lancamento daquele dia
+// usa fragment (<>) pra n criar uma div a mais dentro da ul
 function FragmentoDia({ dia, children }) {
   return (
     <>

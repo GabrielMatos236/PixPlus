@@ -1,13 +1,13 @@
 import { z } from 'zod'
 import { ErroHttp } from '../erros.js'
 
-// Valor máximo de um depósito: R$ 1.000.000,00. A coluna valor é INTEGER
-// (até ~R$ 21 milhões); sem limite, um valor maior estourava a coluna e virava 500.
+// valor maximo de um deposito, R$ 1.000.000,00 (em centavos). a coluna valor é INTEGER
+// (vai ate uns R$ 21 milhoes), sem limite um valor maior estourava a coluna e virava 500
 export const DEPOSITO_MAXIMO = 100_000_000
 
-// Chave pix sempre salva e buscada do mesmo jeito: sem espaços nas pontas e em
-// minúsculas. Assim "Maria@Pix " e "maria@pix" são a mesma chave.
-// O trim vem ANTES do min(1): na ordem inversa, "   " passava e virava "".
+// chave pix sempre salva e buscada do msm jeito, sem espaço nas pontas e em
+// minusculo. assim "Maria@Pix " e "maria@pix" sao a msm chave
+// o trim vem ANTES do min(1), na ordem contraria "   " passava e virava ""
 export const chavePix = z
   .string({ error: 'chave_pix é obrigatória e deve ser texto' })
   .trim()
@@ -19,6 +19,7 @@ const corpoObjeto = { error: 'o corpo precisa ser um objeto JSON' }
 
 export const esquemaCriarConta = z.object({ chave_pix: chavePix }, corpoObjeto)
 
+// deposito, valor sempre inteiro em centavos e positivo (n existe deposito negativo)
 export const esquemaDeposito = z.object({
   valor: z
     .number({ error: 'valor é obrigatório e deve ser número' })
@@ -27,8 +28,8 @@ export const esquemaDeposito = z.object({
     .max(DEPOSITO_MAXIMO, 'valor máximo por depósito é R$ 1.000.000,00'),
 }, corpoObjeto)
 
-// Corpo de POST /interno/movimentacoes, mandado por Transferências.
-// Os ids de conta são UUID, como em todo o resto do Contas.
+// corpo do POST /interno/movimentacoes, quem manda é o transferencias
+// os ids de conta sao uuid igual em td o resto do contas
 const idConta = (campo) => z
   .string({ error: `${campo} é obrigatória e deve ser texto` })
   .uuid(`${campo} deve ser um UUID`)
@@ -44,11 +45,14 @@ export const esquemaMovimentacao = z.object({
     .int('valor deve ser inteiro (centavos)')
     .positive('valor deve ser maior que zero')
     .max(DEPOSITO_MAXIMO, 'valor máximo por movimentação é R$ 1.000.000,00'),
+  // refine é uma regra extra q olha mais de um campo junto, aqui n deixa mandar pix pra si mesmo
 }, corpoObjeto).refine((dados) => dados.conta_origem !== dados.conta_destino, {
   path: ['conta_destino'],
   message: 'conta_destino deve ser diferente de conta_origem',
 })
 
+// paginação do extrato. vem da query string (texto), por isso o coerce pra virar numero
+// limite maximo 100 pra ninguem pedir o extrato inteiro de uma vez
 export const esquemaPaginacao = z.object({
   pagina: z.coerce
     .number({ error: 'pagina deve ser número' })
@@ -63,12 +67,13 @@ export const esquemaPaginacao = z.object({
     .default(20),
 })
 
-// Extrato: paginação + filtro opcional por tipo (aba Entradas / Saídas do app).
+// extrato, paginação + filtro opcional por tipo (as abas entradas e saidas do app)
 export const esquemaExtrato = esquemaPaginacao.extend({
   tipo: z.enum(['credito', 'debito'], { error: "tipo deve ser 'credito' ou 'debito'" }).optional(),
 })
 
-// Busca interna: exatamente um dos dois, chave ou usuario_id.
+// busca interna, tem q vir exatamente um dos dois, chave ou usuario_id
+// o !== entre os dois booleanos funciona como um "ou exclusivo" (xor)
 export const esquemaBuscaInterna = z
   .object({
     chave: chavePix.optional(),
@@ -78,8 +83,9 @@ export const esquemaBuscaInterna = z
     error: 'informe chave ou usuario_id (só um dos dois)',
   })
 
+// roda o esquema, se der problema junta td em { campo, mensagem } e joga 400
 export function validar(esquema, dados) {
-  // No Express 5, uma requisição sem corpo chega com req.body undefined.
+  // no express 5 uma requisição sem corpo chega com req.body undefined, dai o ?? {}
   const resultado = esquema.safeParse(dados ?? {})
   if (resultado.success) return resultado.data
 
@@ -91,6 +97,7 @@ export function validar(esquema, dados) {
   throw new ErroHttp(400, 'dados inválidos', detalhes)
 }
 
+// PATCH da conta, por enquanto so da pra trocar a chave pix
 export const esquemaAtualizarChave = z.object({
   chave_pix: chavePix,
 }, corpoObjeto)

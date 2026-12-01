@@ -1,3 +1,4 @@
+// testes do crud basico da conta (criar, buscar, encerrar e abrir outra)
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -9,6 +10,7 @@ async function criarConta(usuario, chave_pix) {
   return request(app).post('/contas').set('Authorization', usuario.autorizacao).send({ chave_pix })
 }
 
+// cada teste comeca com o banco limpo e um usuario novo
 beforeEach(async () => {
   await limparBanco()
   maria = novoUsuario()
@@ -18,7 +20,7 @@ after(async () => {
   await pool.end()
 })
 
-// ─── POST /contas ────────────────────────────────────────────
+// ----- post /contas -----
 
 test('cria a conta do usuário logado', async () => {
   const resposta = await criarConta(maria, 'maria@pix')
@@ -88,7 +90,7 @@ test('o banco recusa chave fora do padrão mesmo vinda de fora da API', async ()
   )
 })
 
-// ─── GET /contas/minha ───────────────────────────────────────
+// ----- get /contas/minha -----
 
 test('GET /contas/minha devolve a conta de quem está logado', async () => {
   const criada = await criarConta(maria, 'maria@pix')
@@ -105,7 +107,7 @@ test('GET /contas/minha sem conta devolve 404', async () => {
   assert.equal(resposta.body.erro, 'você ainda não tem conta')
 })
 
-// ─── GET /contas/:id ─────────────────────────────────────────
+// ----- get /contas/:id -----
 
 test('GET /contas/:id devolve a própria conta', async () => {
   const criada = await criarConta(maria, 'maria@pix')
@@ -139,7 +141,7 @@ test('id que não é UUID devolve 404 (antes dava 500)', async () => {
 })
 
 
-// ─── Encerrar e abrir outra conta ────────────────────────────
+// ----- encerrar e abrir outra conta -----
 
 async function encerrar(usuario, contaId) {
   return request(app).delete(`/contas/${contaId}`).set('Authorization', usuario.autorizacao)
