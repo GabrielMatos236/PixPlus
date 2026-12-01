@@ -1,6 +1,6 @@
-// teste de escala com k6 (etapa 5), muitos pix entre 10000 contas com 1, 2 ou 4 replicas
-// a ideia é comparar o desempenho subindo mais replicas com docker compose --scale
-// os parametros vem por variavel de ambiente (VUS, DURACAO_SEGUNDOS, REPLICAS...)
+// teste de escala com k6, muitos pix entre 10000 contas com 1, 2 ou 4 replicas
+// a ideia é comparar o desempenho subindo replicas com docker compose --scale
+// os parametros vem por variavel de ambiente
 import http from 'k6/http'
 import { check, sleep } from 'k6'
 import { SharedArray } from 'k6/data'
@@ -40,8 +40,7 @@ if (![1, 2, 4].includes(replicas)) {
   throw new Error('REPLICAS deve ser 1, 2 ou 4')
 }
 
-// SharedArray carrega o arquivo uma vez so e divide entre todos os vus, economiza mt memoria
-// com 10000 usuarios (sem isso cada vu ia ter a sua copia)
+// SharedArray carrega o arquivo uma vez so pra todos os vus, senao cada um ia ter sua copia de 10000 usuarios
 const usuarios = new SharedArray('usuarios-escala', () => {
   const dados = JSON.parse(open(`./${__ENV.ARQUIVO_USUARIOS}`))
 
@@ -50,7 +49,7 @@ const usuarios = new SharedArray('usuarios-escala', () => {
   }
 
   const contas = new Set()
-  // o token do seed tem q durar ate o fim do teste, senao começa a dar 401 no meio
+  // o token do seed tem q durar ate o fim senao da 401 no meio
   const validadeMinima = Date.now() / 1000 + duracaoSegundos + 90
 
   return dados.usuarios.map((usuario) => {
@@ -104,7 +103,7 @@ export const options = {
       gracefulStop: '30s',
     },
   },
-  tags: { replicas: String(replicas) }, // marca o resultado com o numero de replicas pra comparar depois
+  tags: { replicas: String(replicas) }, // marca o numero de replicas pra comparar dps
   thresholds: {
     checks: ['rate==1'],
     'http_req_failed{operacao:pix_escala}': ['rate==0'],
@@ -121,7 +120,7 @@ function lerJson(resposta) {
   }
 }
 
-// antes de começar testa a primeira e a ultima conta, so pra ver se o arquivo e os tokens tao ok
+// antes testa a primeira e a ultima conta so pra ver se o arquivo e os tokens tao ok
 export function setup() {
   for (const indice of [0, usuarios.length - 1]) {
     const usuario = usuarios[indice]
@@ -152,11 +151,11 @@ export function setup() {
   }
 }
 
-// aqui so 201 é esperado, as contas tem saldo de sobra pra n ter saldo insuficiente
+// aqui so 201, as contas tem saldo de sobra
 const statusEsperado = http.expectedStatuses(201)
 
 export default function () {
-  // origem e destino sorteados entre as 10000 contas, o destino nunca é igual a origem
+  // origem e destino sorteados e o destino nunca é igual a origem
   const indiceOrigem = Math.floor(Math.random() * usuarios.length)
 
   let indiceDestino = Math.floor(

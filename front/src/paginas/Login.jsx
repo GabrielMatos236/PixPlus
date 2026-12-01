@@ -19,11 +19,11 @@ export default function Login() {
     setAviso('')
     setOcupado(true)
     try {
-      // quem confere e-mail e senha é o firebase, a gente n guarda senha nenhuma desse login
+      // quem confere e-mail e senha é o firebase, a gente n guarda senha
       const credencial = await signInWithEmailAndPassword(auth, email, senha)
-      // e-mail ainda n confirmado, vai pra tela q fica esperando a confirmação e entra sozinha
+      // e-mail n confirmado vai pra tela q espera a confirmação
       if (!credencial.user.emailVerified) return navegar('/confirmar-email')
-      // deu certo no firebase, agr troca o token dele pelo nosso jwt
+      // deu certo no firebase, agr troca pelo nosso jwt
       await entrarNoZync(credencial.user)
       navegar('/')
     } catch (err) {
@@ -33,7 +33,7 @@ export default function Login() {
     }
   }
 
-  // "esqueci minha senha", o proprio firebase manda o link de redefinir por e-mail
+  // esqueci minha senha, o firebase manda o link por e-mail
   async function esqueci() {
     setErro('')
     setAviso('')
@@ -43,8 +43,7 @@ export default function Login() {
     }
     try {
       await sendPasswordResetEmail(auth, email.trim())
-      // o firebase n fala se o e-mail existe ou n (pra ninguem descobrir quem tem conta)
-      // por isso a msg é "se estiver cadastrado"
+      // o firebase n fala se o e-mail existe pra ninguem descobrir quem tem conta, por isso "se estiver cadastrado"
       setAviso('Se o e-mail estiver cadastrado, você receberá um link para redefinir a senha.')
     } catch (err) {
       setErro(mensagemFirebase(err))
@@ -79,7 +78,7 @@ export default function Login() {
       <div className="espaco" />
 
       <div className="rodape-entrada">
-        {/* o botao fica fora do form, por isso o form="form-login" pra ele ainda enviar o form */}
+        {/* o botao ta fora do form, o form="form-login" faz ele enviar msm assim */}
         <button type="submit" form="form-login" className="botao-principal" disabled={ocupado}>
           {ocupado ? 'Entrando...' : 'Entrar'}
         </button>

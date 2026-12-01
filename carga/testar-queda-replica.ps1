@@ -1,7 +1,6 @@
-# teste de queda de replica. sobe a carga do escala.js com 4 replicas, espera 30s e
-# mata uma replica do transferencias na marra (docker kill) no meio da carga
-# no fim religa ela e salva tudo (saldos antes e dps, metadados, resumo do k6)
-# o objetivo é provar q o sistema continua funcionando e q nenhum dinheiro some
+# teste de queda de replica. roda o escala.js com 4 replicas, espera 30s e mata uma do transferencias com docker kill
+# no fim religa e salva tudo -> saldos, metadados e resumo do k6
+# é pra provar q continua funcionando e nenhum dinheiro some
 param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^usuarios-seed-[0-9]+\.json$')]
@@ -14,7 +13,7 @@ param(
     [string]$Execucao = 'execucao-1'
 )
 
-$ErrorActionPreference = 'Stop' # qualquer erro para o script
+$ErrorActionPreference = 'Stop' # qualquer erro ja para o script
 $raizProjeto = Split-Path -Parent $PSScriptRoot
 $pastaResultado = Join-Path $PSScriptRoot "resultados-queda-replica\$Execucao"
 $arquivoMetadados = Join-Path $pastaResultado 'metadados.json'
@@ -24,7 +23,7 @@ $trabalho = $null
 $alvo = $null
 $metadados = [ordered]@{}
 
-# le as informações de um container pelo docker inspect (estado, saude, labels)
+# le as informações do container pelo docker inspect
 function Ler-Container([string]$Identificador) {
     $texto = @(& docker inspect $Identificador 2>$null)
     if ($LASTEXITCODE -ne 0) {
@@ -33,7 +32,7 @@ function Ler-Container([string]$Identificador) {
     return @(($texto -join "`n") | ConvertFrom-Json)[0]
 }
 
-# grava o metadados.json a cada passo, se o script quebrar no meio fica o registro ate onde foi
+# grava o metadados.json a cada passo, se quebrar no meio fica ate onde foi
 function Salvar-Metadados {
     [System.IO.File]::WriteAllText(
         $arquivoMetadados,
@@ -42,7 +41,7 @@ function Salvar-Metadados {
     )
 }
 
-# msm ideia do coletar-saldos.ps1, salva a soma dos saldos antes e dps da carga
+# msm ideia do coletar-saldos.ps1
 function Coletar-Saldos([string]$Momento) {
     $texto = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'verificar-saldos.mjs') |
         & docker compose -p $Projeto exec -T contas node --input-type=module
@@ -102,7 +101,7 @@ try {
             }
         }
     }
-    # o alvo é a replica numero 4 do transferencias, se n achar nem começa
+    # o alvo é a replica 4 do transferencias, se n achar nem começa
     if (-not $alvo) {
         throw 'Replica 4 de Transferencias nao encontrada; nenhum container sera derrubado'
     }
@@ -130,7 +129,7 @@ try {
     $metadados['inicio_comando_carga_utc'] = $inicioUtc
     Salvar-Metadados
 
-    # a carga roda num job em segundo plano (container do k6) enquanto o script continua aqui pra derrubar a replica
+    # a carga roda em segundo plano enquanto o script derruba a replica
     $trabalho = Start-Job -ArgumentList $raizProjeto, $Projeto, $ArquivoUsuarios, $pastaResultado, $nomeCarga -ScriptBlock {
         param($Raiz, $ProjetoCarga, $Usuarios, $Saida, $NomeContainer)
         $ErrorActionPreference = 'Continue'
@@ -191,7 +190,7 @@ try {
 
     $metadados['queda_solicitada_utc'] = (Get-Date).ToUniversalTime().ToString('o')
     Salvar-Metadados
-    # SIGKILL mata na hora, sem desligamento educado, pra simular uma queda de vdd
+    # SIGKILL mata na hora sem desligar direitinho, pra ser queda de vdd
     & docker kill --signal KILL $alvo.Id | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw 'Falha ao derrubar a replica selecionada'
@@ -231,7 +230,7 @@ catch {
     }
     throw
 }
-# o finally sempre roda, para a carga se precisar e religa a replica derrubada
+# o finally sempre roda, para a carga e religa a replica
 finally {
     if ($trabalho) {
         try {

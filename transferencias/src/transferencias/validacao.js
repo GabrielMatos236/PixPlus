@@ -1,15 +1,14 @@
 import { z } from 'zod'
 import { ErroHttp } from '../erros.js'
 
-// msm limite do deposito e da movimentação no contas, R$ 1.000.000,00 em centavos
-// conferindo aqui evita criar uma transferencia q o contas ia recusar com 400
+// msm limite do contas, R$ 1.000.000,00 em centavos
+// conferindo aqui n cria uma transferencia q o contas ia recusar
 export const VALOR_MAXIMO = 100_000_000
 
 const corpoObjeto = { error: 'o corpo precisa ser um objeto JSON' }
 
 export const esquemaPix = z.object({
-  // msm normalização do contas, sem espaço nas pontas e em minusculo
-  // assim a chave gravada na transferencia é a msm q aparece no aviso
+  // msm normalização do contas, sem espaço e minusculo, pra chave ser a msm do aviso
   chave_destino: z
     .string({ error: 'chave_destino é obrigatória e deve ser texto' })
     .trim()
@@ -23,9 +22,9 @@ export const esquemaPix = z.object({
     .max(VALOR_MAXIMO, 'valor máximo por Pix é R$ 1.000.000,00'),
 }, corpoObjeto)
 
-// roda o esquema do zod, se der problema junta td em { campo, mensagem } e joga 400
+// roda o esquema, se der problema junta td numa lista e joga 400
 export function validar(esquema, dados) {
-  // no express 5 uma requisição sem corpo chega com req.body undefined, dai o ?? {}
+  // no express 5 sem corpo o req.body chega undefined, por isso o ?? {}
   const resultado = esquema.safeParse(dados ?? {})
   if (resultado.success) return resultado.data
 
@@ -38,14 +37,13 @@ export function validar(esquema, dados) {
 }
 
 // cabeçalho Idempotency-Key, o cliente gera um uuid por pix
-// e manda o MSM de novo se precisar repetir aquele pix (erro de rede, timeout)
-// exigir uuid deixa a regra simples de explicar e de conferir
+// e manda o MSM se precisar repetir, tipo erro de rede ou timeout
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function lerChaveIdempotencia(req) {
   const chave = req.get('Idempotency-Key')?.trim()
   if (!chave) throw new ErroHttp(400, 'o cabeçalho Idempotency-Key é obrigatório')
   if (!UUID.test(chave)) throw new ErroHttp(400, 'o cabeçalho Idempotency-Key deve ser um UUID')
-  // minusculo pq o msm uuid escrito em maiusculo é a msm chave
+  // minusculo pq uuid em maiusculo é a msm chave
   return chave.toLowerCase()
 }

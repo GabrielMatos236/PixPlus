@@ -1,9 +1,7 @@
 // worker da outbox, oq acontece com o evento qnd a entrega falha
-// regra da etapa 4, com o notificacoes fora do ar o pix continua, e qnd ele sobe de
-// novo TODOS os avisos chegam. por isso queda (rede, timeout, 5xx) nunca tira o
-// evento de 'pendente', por mais longa q seja. so evento RECUSADO (4xx) vira
-// 'erro' na 10a falha. antes (qa 26/11, item 2) o notificacoes fora por mais de
-// uns 8,5 min fazia os eventos virarem 'erro' e os avisos nunca chegavam
+// com o notificacoes fora o pix continua e qnd ele volta TODOS os avisos chegam
+// entao queda nunca tira o evento de pendente, so RECUSADO vira erro na 10a falha
+// antes o notificacoes fora por uns 8 min fazia os avisos sumirem
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -19,13 +17,13 @@ if (!nomeBanco.endsWith('_test')) {
 const { pool } = await import('../src/db.js')
 const { processarLote } = await import('../src/worker/processarLote.js')
 
-// notificacoes de mentira, responde com o status q o teste mandar
+// simulação do notificacoes, responde o status q o teste mandar
 let statusResposta = 201
 const recebidos = []
 let servidor
 let urlNotificacoes
 
-// porta onde ninguem escuta, simula o notificacoes desligado (o fetch falha na conexao)
+// porta q ninguem escuta, finge o notificacoes desligado
 let urlDesligado
 
 before(async () => {
@@ -39,7 +37,7 @@ before(async () => {
   await new Promise((resolve) => servidor.once('listening', resolve))
   urlNotificacoes = `http://127.0.0.1:${servidor.address().port}`
 
-  // abre e fecha um servidor so pra pegar uma porta livre e deixar ela vazia
+  // abre e fecha um servidor so pra pegar uma porta livre vazia
   const temporario = express().listen(0)
   await new Promise((resolve) => temporario.once('listening', resolve))
   urlDesligado = `http://127.0.0.1:${temporario.address().port}`
@@ -76,7 +74,7 @@ async function evento(id) {
   return linha
 }
 
-// deixa o evento disponivel de novo agora (como se a espera ja tivesse passado)
+// deixa o evento disponivel agora, como se a espera ja tivesse passado
 async function liberar(id) {
   await pool.query('UPDATE outbox SET disponivel_em = now() WHERE id = $1', [id])
 }

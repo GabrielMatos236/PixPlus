@@ -28,12 +28,12 @@ def numero(valor, casas=2):
     return f'{valor:.{casas}f}'.replace('.', ',')
 
 
-# converte a data iso do log pra datetime. o replace é pq versao antiga do python n entende o Z no fim
+# data iso do log pra datetime, o replace é pq python antigo n entende o Z no fim
 def instante(valor):
     return datetime.fromisoformat(valor.replace('Z', '+00:00'))
 
 
-# desenha o grafico comparando a execução com queda e a execução normal com 4 replicas
+# grafico comparando a execução com queda e a normal com 4 replicas
 def desenhar(linhas):
     desenho = Drawing(1100, 590)
     azul = colors.HexColor('#19354A')
@@ -98,8 +98,8 @@ def desenhar(linhas):
             pagina.close()
 
 
-# junta os arquivos da execução (metadados, auditoria, saldos e resumo do k6) e gera o relatorio
-# antes confere se a queda e a volta da replica foram confirmadas, senao o resultado n vale
+# junta os arquivos da execução e gera o relatorio
+# antes confere se a queda e a volta da replica aconteceram msm, senao n vale
 def main():
     meta = ler(SAIDA / 'metadados.json')
     auditoria = ler(SAIDA / 'auditoria.json')

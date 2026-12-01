@@ -1,4 +1,4 @@
-// testes da rotina q termina os pix q ficaram pendentes (contas caiu no meio)
+// testes da rotina q termina os pix pendentes, qnd o contas caiu no meio
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -21,8 +21,7 @@ const { reprocessarPendentes } = await import('../src/pendentes/rotina.js')
 let maria
 let joao
 
-// grava uma transferencia pendente "parada" a `idadeSegundos`
-// direto no INSERT pq o trigger so mexe no atualizada_em nos UPDATEs
+// grava uma pendente "parada" faz um tempo, direto no INSERT pq o trigger so mexe nos UPDATEs
 async function pendente({ valor = 100, idadeSegundos = 120 } = {}) {
   const { rows: [t] } = await pool.query(
     `INSERT INTO transferencia
@@ -77,7 +76,7 @@ test('pendente parada há mais de 1 minuto: a rotina conclui e grava o evento do
 
 test('Contas já tinha movido o dinheiro: a rotina só conclui, sem debitar de novo', async () => {
   const t = await pendente({ valor: 2500 })
-  // o POST original chegou a mover o dinheiro mas caiu antes de gravar "concluida"
+  // o POST original moveu o dinheiro mas caiu antes de gravar concluida
   contas.marcarComoMovida(t.id)
   maria.saldo = 7500
   joao.saldo = 2500
@@ -88,7 +87,7 @@ test('Contas já tinha movido o dinheiro: a rotina só conclui, sem debitar de n
   assert.equal((await buscar(t.id)).status, 'concluida')
   assert.equal(maria.saldo, 7500) // continua debitado uma vez só
   assert.equal(joao.saldo, 2500)
-  assert.equal((await eventos()).length, 1) // e o aviso, que antes nunca saía, sai
+  assert.equal((await eventos()).length, 1) // e o aviso q antes nunca saia agora sai
 })
 
 test('pendente recente (menos de 1 minuto) não é mexida: o POST pode ainda estar rodando', async () => {
@@ -121,7 +120,7 @@ test('Contas ainda fora do ar: continua pendente e só volta daqui a 1 minuto', 
   assert.equal(resumo.continuamPendentes, 1)
   assert.equal((await buscar(t.id)).status, 'pendente')
 
-  // rodando de novo logo em seguida ela n é pega, pq foi "reservada" agora
+  // rodando de novo logo em seguida n pega pq acabou de ser reservada
   contas.estado.movimentacaoForaDoAr = false
   const deNovo = await reprocessarPendentes()
   assert.equal(deNovo.reservadas, 0)

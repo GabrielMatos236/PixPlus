@@ -28,7 +28,7 @@ after(async () => {
   await pool.end()
 })
 
-// ----- depósito -----
+// --- depósito
 
 test('depósito vira um lançamento de crédito', async () => {
   const resposta = await depositar(2500)
@@ -72,7 +72,7 @@ test('depósito na conta de outro usuário devolve 403', async () => {
   assert.equal(resposta.status, 403)
 })
 
-// ----- saldo -----
+// --- saldo
 
 test('saldo é a soma dos créditos menos a dos débitos', async () => {
   await depositar(10000)
@@ -90,7 +90,7 @@ test('conta nova tem saldo zero', async () => {
   assert.equal(resposta.body.saldo, 0)
 })
 
-// ----- extrato -----
+// --- extrato
 
 test('extrato vem do mais novo para o mais antigo, paginado', async () => {
   for (const valor of [100, 200, 300]) await depositar(valor)
@@ -106,8 +106,7 @@ test('extrato vem do mais novo para o mais antigo, paginado', async () => {
 })
 
 test('lançamentos no mesmo instante não repetem nem somem entre páginas', async () => {
-  // uma transação so, ai todos os lancamentos ganham o msm now() no criado_em
-  // (o now() do postgres é o horario do começo da transação)
+  // numa transação so todos ganham o msm now() pq o now() é o horario do começo da transação
   await pool.query(
     `INSERT INTO lancamento (conta_id, tipo, valor)
      SELECT $1, 'credito', n FROM generate_series(1, 30) AS n`,

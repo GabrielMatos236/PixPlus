@@ -1,8 +1,4 @@
-# roda o transferencias no seu pc, ligado no banco transferencias do docker (porta 5435)
-# uso, na pasta transferencias  .\dev.ps1
-# o servico reinicia sozinho qnd vc salva um arquivo. ctrl+c pra parar
-
-# pega a senha do banco no .env da raiz, assim nenhuma senha fica escrita no script
+#Pra rodar o serviço direto no Node
 $arquivoEnv = Join-Path $PSScriptRoot '..\.env'
 $linha = Select-String -Path $arquivoEnv -Pattern '^TRANSFERENCIAS_DB_PASSWORD=(.*)$'
 if (-not $linha) {

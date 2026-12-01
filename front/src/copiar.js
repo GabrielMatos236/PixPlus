@@ -1,7 +1,5 @@
-// copia texto pra area de transferencia. o navigator.clipboard so existe em
-// "contexto seguro" (https ou localhost), e no celular pelo ip do notebook
-// (http://192.168...) ele n existe, entao cai no jeito antigo q é um
-// <textarea> escondido + execCommand('copy')
+// copia texto pra area de transferencia
+// o navigator.clipboard so existe em https ou localhost, no celular pelo ip cai no jeito antigo
 export async function copiar(texto) {
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -9,9 +7,9 @@ export async function copiar(texto) {
       return true
     }
   } catch {
-    // se der erro segue pro jeito antigo ali embaixo
+    // deu erro segue pro jeito antigo ali embaixo
   }
-  // jeito antigo, cria um textarea invisivel, seleciona o texto e manda copiar
+  // jeito antigo -> textarea invisivel, seleciona e manda copiar
   const area = document.createElement('textarea')
   area.value = texto
   area.setAttribute('readonly', '') // readonly pro teclado do celular n abrir
@@ -26,5 +24,5 @@ export async function copiar(texto) {
     deuCerto = false
   }
   document.body.removeChild(area) // tira o textarea dps de usar
-  return deuCerto // a tela usa isso pra saber se mostra "copiado" ou erro
+  return deuCerto // a tela usa pra saber se mostra copiado ou erro
 }

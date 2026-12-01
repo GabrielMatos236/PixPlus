@@ -5,8 +5,8 @@ import { diaRelativo, hora } from '../formatar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 
-// a notificação do back so tem o texto ("Você recebeu um Pix de R$ 25,00.") entao
-// o titulo e o icone a gente descobre procurando palavra no texto com regex
+// a notificação do back so tem o texto
+// entao o titulo e o icone sai procurando palavra com regex
 function tipoDoAviso(mensagem) {
   if (/recebeu/i.test(mensagem)) return { titulo: 'Pix recebido', icone: 'receber' }
   if (/enviou/i.test(mensagem)) return { titulo: 'Pix enviado', icone: 'enviar' }
@@ -29,7 +29,7 @@ export default function Notificacoes() {
     }
   }, [sair])
 
-  // aviso novo pode chegar a qualquer hora (outbox e worker), entao confere a cada 10s
+  // aviso novo chega a qualquer hora entao confere a cada 10s
   useEffect(() => {
     async function primeiraCarga() {
       await carregar()
@@ -39,12 +39,12 @@ export default function Notificacoes() {
     return () => clearInterval(timer)
   }, [carregar])
 
-  // clicou no aviso, marca como lido com PATCH. se ja ta lido nem chama a api
+  // clicou marca como lido, se ja ta lido nem chama a api
   async function marcarLida(aviso) {
     if (aviso.lida) return
     try {
       const nova = await chamar(`/notificacoes/${aviso.id}`, { metodo: 'PATCH', corpo: { lida: true } })
-      // troca so o aviso q mudou na lista, usando a versao q o back devolveu
+      // troca so o q mudou com oq o back devolveu
       setAvisos((lista) => lista.map((a) => (a.id === nova.id ? nova : a)))
     } catch (err) {
       if (err.status === 401) sair()
@@ -52,7 +52,7 @@ export default function Notificacoes() {
     }
   }
 
-  // n existe rota de "marcar todas" no back, entao manda um PATCH por aviso n lido, todos em paralelo
+  // n tem rota de marcar todas, entao vai um PATCH por aviso em paralelo
   async function marcarTodas() {
     setMarcando(true)
     await Promise.all(avisos.filter((a) => !a.lida).map(marcarLida))

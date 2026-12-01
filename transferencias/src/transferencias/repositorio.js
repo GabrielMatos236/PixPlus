@@ -1,19 +1,14 @@
 import { pool } from '../db.js'
 
-// td q o transferencias grava ou le no proprio banco passa por aqui
-// o ciclo de vida de uma transferencia
-//
-//   criarPendente ──► (chama Contas) ──► concluir  → status concluida + evento na outbox
-//                                    └─► falhar    → status falhou + motivo
-//
-// se o contas tiver fora do ar nenhum dos dois roda e ela fica pendente
-// a rotina de pendentes (src/pendentes) reprocessa essas depois
+// td q o transferencias grava ou le no banco passa por aqui
+// a transferencia nasce pendente -> chama o contas -> concluir com evento na outbox ou falhar com motivo
+// se o contas tiver fora do ar ela fica pendente e a rotina de pendentes resolve dps
 
-// o postgres recusa (com erro, q virava 500) id q n tem formato de uuid
-// conferindo antes o "GET /transferencias/abc" responde 404
+// o postgres da erro com id q n é uuid e isso virava 500
+// conferindo antes o "GET /transferencias/abc" so vira 404
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// cria a transferencia, o status comeca como 'pendente' pelo DEFAULT da tabela
+// cria a transferencia, comeca 'pendente' pelo DEFAULT da tabela
 export async function criarPendente({
   chaveIdempotencia,
   usuarioOrigem,
@@ -33,13 +28,10 @@ export async function criarPendente({
   return rows[0]
 }
 
-// muda o status pra concluida e grava o evento na outbox NA MSM TRANSAÇÃO
-// ou entram os dois ou nenhum, entao nunca existe pix concluido sem aviso
-// nem aviso de um pix q n concluiu. isso é o padrao transactional outbox
-// (o worker le a outbox dps e entrega o evento pro notificacoes)
-//
-// o "WHERE status = 'pendente'" impede concluir duas vezes. se a transferencia
-// ja saiu de pendente nada é gravado e a função devolve null
+// muda pra concluida e grava o evento na outbox NA MSM TRANSAÇÃO
+// ou entram os dois ou nenhum, nunca tem pix concluido sem aviso nem aviso de pix q n concluiu
+// isso é o transactional outbox, dps o worker le e entrega pro notificacoes
+// o WHERE status = 'pendente' impede concluir 2x, se ja saiu de pendente devolve null
 export async function concluir(id) {
   const client = await pool.connect()
   try {
@@ -57,8 +49,7 @@ export async function concluir(id) {
       return null
     }
 
-    // os seis campos do contrato (docs/contratos.md, "Evento transferencia.concluida")
-    // o notificacoes recusa o evento se faltar algum
+    // os 6 campos do contrato, se faltar algum o notificacoes recusa
     const dados = {
       transferencia_id: transferencia.id,
       usuario_origem: transferencia.usuario_origem,
@@ -82,8 +73,8 @@ export async function concluir(id) {
   }
 }
 
-// o contas recusou (saldo insuficiente, conta sumiu), grava o motivo pro
-// GET /transferencias/:id mostrar depois. msm trava de status do concluir
+// o contas recusou, tipo saldo insuficiente, entao grava o motivo pro GET mostrar dps
+// msm trava de status do concluir
 export async function falhar(id, motivo) {
   const { rows } = await pool.query(
     `UPDATE transferencia SET status = 'falhou', motivo_falha = $2
@@ -94,8 +85,8 @@ export async function falhar(id, motivo) {
   return rows[0] ?? null
 }
 
-// repetição de um pix = msm chave do msm usuario (UNIQUE no banco)
-// a chave é de cada usuario, a msm chave usada por outra pessoa é outro pix
+// repetição de pix é msm chave do msm usuario, UNIQUE no banco
+// a msm chave com outra pessoa é outro pix
 export async function buscarPorChaveIdempotencia(usuarioOrigem, chaveIdempotencia) {
   const { rows } = await pool.query(
     'SELECT * FROM transferencia WHERE usuario_origem = $1 AND chave_idempotencia = $2',
@@ -110,13 +101,11 @@ export async function buscarPorId(id) {
   return rows[0] ?? null
 }
 
-// ----- rotina de pendentes -----
-//
-// pega ate `lote` transferencias pendentes paradas a mais de 1 minuto e
-// RESERVA cada uma, o UPDATE grava atualizada_em = agora entao nenhuma replica
-// pega ela de novo antes de mais 1 minuto. o FOR UPDATE SKIP LOCKED faz duas
-// replicas rodando ao msm tempo pegarem lotes diferentes sem uma esperar
-// a outra (pula as linhas q ja tao travadas). nenhum lock fica preso enquanto a rotina chama o contas
+// --- rotina de pendentes
+// pega as pendentes paradas a mais de 1 minuto e RESERVA, o UPDATE poe atualizada_em = agora
+// daí nenhuma replica pega de novo antes de 1 minuto
+// o FOR UPDATE SKIP LOCKED faz replicas rodando junto pegarem lotes diferentes sem uma esperar a outra
+// e nenhum lock fica preso enquanto chama o contas
 export async function reservarPendentes(lote = 50) {
   const { rows } = await pool.query(
     `UPDATE transferencia SET atualizada_em = now()

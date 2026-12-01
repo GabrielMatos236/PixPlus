@@ -1,6 +1,6 @@
-# roda os testes automatizados do transferencias num banco separado (transferencias_test),
+# roda os testes automatizados do transferencias num banco separado, que é o transferencias_test,
 # dentro do msm container transferencias-db. o banco de desenvolvimento n é mexido
-# uso, na pasta transferencias  .\test.ps1
+# uso -> na pasta transferencias  .\test.ps1
 
 $raiz = Join-Path $PSScriptRoot '..'
 $linha = Select-String -Path (Join-Path $raiz '.env') -Pattern '^TRANSFERENCIAS_DB_PASSWORD=(.*)$'

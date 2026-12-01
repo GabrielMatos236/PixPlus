@@ -1,5 +1,5 @@
-// teste com k6 da etapa 4, 1000 pix enquanto o servico de notificacoes ta derrubado
-// o pix tem q continuar funcionando (o evento fica guardado na outbox)
+// teste com k6, 1000 pix com o notificacoes derrubado
+// o pix tem q continuar funcionando pq o evento fica na outbox
 // e qnd o notificacoes voltar todos os avisos tem q chegar
 import http from 'k6/http'
 import { check, fail } from 'k6'
@@ -105,7 +105,7 @@ export function setup() {
   }
 }
 
-// so loga o primeiro erro, pra n encher o terminal com 1000 msgs iguais
+// so loga o primeiro erro pra n encher o terminal com 1000 iguais
 let falhaRegistrada = false
 
 export default function (dadosTeste) {

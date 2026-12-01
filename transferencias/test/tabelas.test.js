@@ -1,4 +1,4 @@
-// testes das regras q ficam no proprio banco (UNIQUE, CHECK, trigger, SKIP LOCKED)
+// testes das regras q ficam no banco -> UNIQUE, CHECK, trigger e SKIP LOCKED
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -61,7 +61,7 @@ after(async () => {
   await pool.end()
 })
 
-// ----- transferencia -----
+// --- transferencia
 
 test('transferência nasce pendente, sem motivo de falha', async () => {
   const t = await inserirTransferencia(novaTransferencia())
@@ -122,8 +122,7 @@ test('status falhou exige motivo, e só ele pode ter motivo', async () => {
 
 test('qualquer UPDATE atualiza atualizada_em sozinho', async () => {
   const t = await inserirTransferencia(novaTransferencia())
-  // finge q a ultima mudança foi 5 minutos atras, desliga o trigger um instante
-  // senao ele msm ia trocar esse valor por now()
+  // finge q mudou 5 minutos atras, desliga o trigger um pouco senao ele trocava por now()
   await pool.query('ALTER TABLE transferencia DISABLE TRIGGER transferencia_atualizada_em')
   await pool.query(
     `UPDATE transferencia SET atualizada_em = now() - interval '5 minutes' WHERE id = $1`,
@@ -131,7 +130,7 @@ test('qualquer UPDATE atualiza atualizada_em sozinho', async () => {
   )
   await pool.query('ALTER TABLE transferencia ENABLE TRIGGER transferencia_atualizada_em')
 
-  // um UPDATE q nem cita a coluna, igual o codigo da etapa 2 faz
+  // um UPDATE q nem cita a coluna
   const { rows } = await pool.query(
     `UPDATE transferencia SET status = 'concluida' WHERE id = $1
      RETURNING atualizada_em > now() - interval '1 second' AS recente`,
@@ -140,7 +139,7 @@ test('qualquer UPDATE atualiza atualizada_em sozinho', async () => {
   assert.equal(rows[0].recente, true)
 })
 
-// ----- outbox -----
+// --- outbox
 
 test('evento nasce pendente, disponível agora e sem tentativas', async () => {
   const { rows } = await pool.query(

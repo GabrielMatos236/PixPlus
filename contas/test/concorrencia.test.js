@@ -1,6 +1,6 @@
-// teste de concorrencia, o problema classico de race condition. 50 pix de R$10 ao msm tempo
-// numa conta com R$100, so 10 podem passar e o saldo tem q terminar em zero (nunca negativo)
-// obs esse arquivo importa o app direto, sem a trava de banco do apoio.js
+// teste de concorrencia, a famosa race condition. 50 pix de R$10 juntos numa conta com R$100
+// so 10 podem passar e o saldo termina em zero, nunca negativo
+// esse importa o app direto sem a trava do apoio.js
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -36,7 +36,7 @@ describe('50 saques simultâneos de R$10 numa conta com R$100', () => {
     )
     contaDestino = destino.id
 
-    // deposita R$ 100 (10000 centavos) na origem
+    // deposita R$ 100 na origem -> 10000 centavos
     await pool.query(
       `INSERT INTO lancamento (conta_id, tipo, valor)
        VALUES ($1, 'credito', $2)`,
@@ -51,7 +51,7 @@ describe('50 saques simultâneos de R$10 numa conta com R$100', () => {
   })
 
   it('exatamente 10 passam e 40 recusam', async () => {
-    // dispara 50 saques de R$ 10 (1000 centavos) td ao msm tempo com Promise.all
+    // dispara 50 saques de R$ 10 td junto com Promise.all
     const promessas = Array.from({ length: 50 }, (_, i) =>
       request(app)
         .post('/interno/movimentacoes')
@@ -71,7 +71,7 @@ describe('50 saques simultâneos de R$10 numa conta com R$100', () => {
     assert.equal(sucesso.length, 10, `esperava 10 sucessos, veio ${sucesso.length}`)
     assert.equal(recusado.length, 40, `esperava 40 recusas, veio ${recusado.length}`)
 
-    // confere se o saldo final da origem é 0. se o lock n funcionasse ia ficar negativo
+    // o saldo tem q ser 0, se o lock n funcionasse ia ficar negativo
     const { rows: [{ saldo }] } = await pool.query(
       `SELECT COALESCE(SUM(CASE WHEN tipo = 'credito' THEN valor ELSE -valor END), 0) AS saldo
        FROM lancamento WHERE conta_id = $1`,

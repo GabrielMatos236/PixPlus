@@ -1,4 +1,4 @@
-// testes basicos, saude, 404 e se as rotas pedem token
+// testes basicos -> saude, 404 e se as rotas pedem token
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'

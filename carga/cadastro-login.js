@@ -1,34 +1,34 @@
-// teste de carga com k6, 10 usuarios virtuais (vus) fazendo 100 cadastros + login no total
-// roda com o k6, n com o node (por isso os imports k6/...)
+// teste de carga com k6, 10 usuarios virtuais fazendo 100 cadastros e login no total
+// roda com o k6 e n com o node, por isso os imports k6/...
 import http from 'k6/http'
 import { check } from 'k6'
 import exec from 'k6/execution'
 
-// __ENV é como o k6 le variavel de ambiente. host.docker.internal = o pc, visto de dentro do docker
+// __ENV é como o k6 le variavel de ambiente e host.docker.internal é o pc visto de dentro do docker
 const baseUrl = __ENV.BASE_URL || 'http://host.docker.internal'
 
 export const options = {
   scenarios: {
     cadastro_login: {
-      executor: 'shared-iterations', // as 100 iterações sao divididas entre os 10 vus
+      executor: 'shared-iterations', // as 100 iterações divididas entre os 10 vus
       vus: 10,
       iterations: 100,
       maxDuration: '5m',
     },
   },
-  // thresholds = criterio de aprovação. 100% dos checks passando e 0% de requisição falhada
+  // thresholds é o criterio de aprovação -> 100% dos checks e 0% de falha
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate==0'],
   },
 }
 
-// setup roda uma vez antes de td. o lote (timestamp) deixa cada execução com e-mails diferentes
+// setup roda uma vez antes de td, o lote deixa cada execução com e-mails diferentes
 export function setup() {
   return { lote: Date.now() }
 }
 
-// gera um cpf valido calculando os 2 digitos verificadores (msm conta do auth), senao o cadastro dava 400
+// gera um cpf valido com a msm conta do auth senao o cadastro dava 400
 function gerarCpf(numero) {
   const digitos = String(numero).split('').map(Number)
 
@@ -46,7 +46,7 @@ function gerarCpf(numero) {
   return digitos.join('')
 }
 
-// essa função é o q cada vu fica repetindo
+// cada vu fica repetindo essa função
 export default function (dados) {
   const indice = exec.scenario.iterationInTest
   const email = `carga.${dados.lote}.${indice}@teste.example`

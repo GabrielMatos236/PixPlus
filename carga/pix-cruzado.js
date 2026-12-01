@@ -1,6 +1,6 @@
-// teste do pix cruzado com k6, A manda pra B e B manda pra A ao MSM tempo, 1000 vezes
-// é o cenario q dava deadlock antes do FOR NO KEY UPDATE no contas
-// no fim o saldo das duas contas tem q ser o msm do começo (cada par se anula)
+// teste do pix cruzado com k6, A manda pra B e B pra A ao MSM tempo, 1000 vezes
+// é o q dava deadlock antes do FOR NO KEY UPDATE no contas
+// no fim o saldo tem q ser o msm do começo pq cada par se anula
 import http from 'k6/http'
 import { check, fail } from 'k6'
 import { Counter, Trend } from 'k6/metrics'
@@ -210,7 +210,7 @@ export default function (dadosTeste) {
   })
 }
 
-// teardown roda uma vez no final, confere se os saldos voltaram pro valor inicial
+// teardown roda uma vez no final e confere se os saldos voltaram
 export function teardown(dadosTeste) {
   const [contaA, contaB] = dadosTeste.usuarios
 

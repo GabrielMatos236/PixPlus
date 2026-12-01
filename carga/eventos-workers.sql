@@ -1,5 +1,5 @@
--- enche a outbox com 10000 eventos falsos pra testar varios workers ao msm tempo
--- o NOT EXISTS evita inserir de novo se o script rodar 2x com o msm lote
+-- enche a outbox com 10000 eventos falsos pra testar varios workers juntos
+-- o NOT EXISTS n deixa inserir de novo se rodar 2x com o msm lote
 WITH inseridos AS (
   INSERT INTO outbox (tipo, dados)
   SELECT
@@ -24,7 +24,7 @@ WITH inseridos AS (
 SELECT count(*) AS eventos_criados
 FROM inseridos;
 
--- dps mostra qnts eventos tem em cada status (pendente, processado, erro)
+-- dps mostra qnts eventos tem em cada status
 SELECT status, count(*) AS eventos
 FROM outbox
 WHERE dados->>'chave_destino'

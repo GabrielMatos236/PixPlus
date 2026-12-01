@@ -1,4 +1,4 @@
-// testes do retry, o contas falha algumas vezes e o transferencias tenta de novo
+// testes do retry, o contas falha umas vezes e o transferencias tenta de novo
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -111,11 +111,9 @@ test('Contas moveu o dinheiro mas passou dos 2 s: a nova tentativa só confirma,
 })
 
 test('Contas move o dinheiro mas demora nas 3 tentativas: 202 pendente, não 503 (o Pix existe)', async () => {
-  // o caso do teste de queda de replica, o contas sob carga faz o trabalho e
-  // responde tarde demais. antes o cliente via 503 "indisponivel" com o
-  // dinheiro ja debitado, agora ve "pix em processamento" e a rotina conclui
-  // toda chamada demora 2,3s (passa do limite de 2s). a 1a move o dinheiro
-  // dps q o cliente ja desistiu, as outras so confirmam, tb atrasadas
+  // o caso da queda de replica, o contas sob carga faz o trabalho mas responde tarde
+  // antes o cliente via 503 com o dinheiro ja debitado, agora ve pix em processamento e a rotina conclui
+  // toda chamada demora 2,3s, a 1a move o dinheiro e as outras so confirmam
   contas.estado.aoMovimentar = () => new Promise((resolve) => setTimeout(resolve, 2300))
 
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 2500 })

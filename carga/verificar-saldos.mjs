@@ -1,5 +1,5 @@
-// roda dentro do container do contas (o coletar-saldos.ps1 manda ele pelo stdin)
-// chama o /interno/verificacao e imprime o resultado em json
+// roda dentro do container do contas, o coletar-saldos.ps1 manda pelo stdin
+// chama o /interno/verificacao e imprime em json
 const baseUrl = (process.env.CONTAS_URL || 'http://contas:3000')
   .replace(/\/+$/, '')
 

@@ -1,13 +1,12 @@
 import { pool } from '../db.js'
-// todo o sql do notificacoes fica aqui
-// msm formato do front "R$ 1.234.567,89". o Intl separa o "R$" do numero com
-// um espaço q n quebra linha (\u00a0), trocado por espaço comum pro texto
-// gravado ser igual ao q se digita num teste ou numa busca
+// todo sql do notificacoes fica aqui
+// msm formato do front "R$ 1.234.567,89". o Intl poe um espaço esquisito \u00a0 depois do R$
+// daí troca por espaço normal pro texto ficar igual ao q se digita
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const formatarReais = (centavos) => brl.format(centavos / 100).replace(/\u00a0/g, ' ')
 
-// lista as notificacoes do usuario paginado, das mais novas pras mais velhas
-// o WHERE usuario_id garante q cada um so ve as proprias
+// lista as notificacoes paginado, das mais novas pras mais velhas
+// o WHERE usuario_id garante q cada um so ve as suas
 export async function listarNotificacoes(usuarioId, pagina, limite) {
   const deslocamento = (pagina - 1) * limite
 
@@ -38,8 +37,8 @@ export async function listarNotificacoes(usuarioId, pagina, limite) {
   }
 }
 
-// marca como lida. o usuario_id no WHERE impede marcar notificação de outra pessoa
-// se n achar devolve null e a rota vira 404
+// marca como lida, o usuario_id no WHERE impede mexer na dos outros
+// se n achar devolve null e vira 404
 export async function marcarComoLida(id, usuarioId) {
   const resultado = await pool.query(
     `UPDATE notificacao
@@ -52,16 +51,15 @@ export async function marcarComoLida(id, usuarioId) {
   return resultado.rows[0] ?? null
 }
 
-// recebe o evento do worker e cria as duas notificacoes (quem mandou e quem recebeu)
-// é idempotente, se o msm evento chegar 2x (o worker tentou de novo) so cria uma vez
+// recebe o evento do worker e cria as duas notificacoes, de quem mandou e de quem recebeu
+// é idempotente, se o worker mandar o msm evento 2x so cria uma vez
 export async function receberEvento(evento) {
   const cliente = await pool.connect()
 
   try {
     await cliente.query('BEGIN')
 
-    // tenta registrar o id do evento. ON CONFLICT DO NOTHING faz n dar erro se ja existir,
-    // so n insere nada (rowCount 0)
+    // tenta registrar o id do evento, se ja existir o ON CONFLICT DO NOTHING so n insere e o rowCount fica 0
     const insercao = await cliente.query(
       `INSERT INTO evento_recebido (id)
        VALUES ($1)
@@ -70,7 +68,7 @@ export async function receberEvento(evento) {
       [evento.id],
     )
 
-    // ja tinha recebido esse evento antes, entao n faz nada (deduplicação)
+    // ja tinha recebido esse evento entao n faz nada
     if (insercao.rowCount === 0) {
       await cliente.query('COMMIT')
       return
@@ -80,8 +78,8 @@ export async function receberEvento(evento) {
 
     const valorFormatado = formatarReais(dados.valor)
 
-    // as duas notificacoes num INSERT so, uma pra origem e outra pro destino
-    // ta na msm transação do evento_recebido, ou grava tudo ou nada
+    // as duas notificacoes num INSERT so, origem e destino
+    // na msm transação do evento_recebido, ou grava tudo ou nada
     await cliente.query(
       `INSERT INTO notificacao (evento_id, usuario_id, mensagem)
        VALUES ($1, $2, $3), ($1, $4, $5)`,
@@ -103,7 +101,7 @@ export async function receberEvento(evento) {
   }
 }
 
-// apaga a notificação, de novo so se for do proprio usuario
+// apaga a notificação, de novo so se for da pessoa
 export async function excluirNotificacao(id, usuarioId) {
   const resultado = await pool.query(
     `DELETE FROM notificacao

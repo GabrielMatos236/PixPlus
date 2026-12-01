@@ -1,7 +1,7 @@
-// seed = popula o sistema com usuarios de teste antes dos testes de carga
-// roda com node (n é k6). uso  node seed.mjs QUANTIDADE DEPOSITO_EM_CENTAVOS
-// cada usuario é cadastrado, loga, cria a conta e recebe um deposito, tudo pela api de vdd
-// no fim salva tudo num json q os scripts do k6 leem
+// seed -> enche o sistema com usuarios de teste antes dos testes de carga
+// roda com node e n k6. uso -> node seed.mjs QUANTIDADE DEPOSITO_EM_CENTAVOS
+// cada usuario cadastra, loga, cria conta e recebe deposito, td pela api de vdd
+// no fim salva num json q os scripts do k6 leem
 import { writeFile } from 'node:fs/promises'
 
 const baseUrl = (process.env.BASE_URL || 'http://localhost')
@@ -67,13 +67,13 @@ async function chamarApi(caminho, corpo, statusEsperado, token) {
   return resposta.json()
 }
 
-// o lote (timestamp) entra no e-mail e no nome do arquivo, assim da pra rodar o seed varias vezes sem repetir
+// o lote entra no e-mail e no nome do arquivo pra da pra rodar varias vezes sem repetir
 const lote = Date.now()
 const nomeArquivo = `usuarios-seed-${lote}.json`
 const arquivo = new URL(`./${nomeArquivo}`, import.meta.url)
 const usuarios = []
 
-// grava a lista no arquivo json, é chamada de tempos em tempos e no final
+// grava a lista no json de tempos em tempos e no final
 async function salvarUsuarios() {
   await writeFile(
     arquivo,
@@ -125,7 +125,7 @@ try {
       token: login.token,
     })
 
-    // salva a cada 100 usuarios, se o seed quebrar no meio n perde o q ja foi criado
+    // salva a cada 100, se quebrar no meio n perde o q ja foi
     if ((indice + 1) % 100 === 0 || indice + 1 === quantidade) {
       await salvarUsuarios()
 

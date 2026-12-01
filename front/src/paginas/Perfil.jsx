@@ -9,8 +9,8 @@ import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 import BarraNavegacao from '../componentes/BarraNavegacao'
 
-// item do menu do perfil. se tem "para" vira link de navegação, se n vira botao com onClick
-// "perigo" deixa o icone vermelho (usado no encerrar conta)
+// item do menu do perfil, com "para" vira link e sem vira botao
+// "perigo" deixa o icone vermelho, tipo no encerrar conta
 function ItemMenu({ para, icone, children, onClick, perigo }) {
   const conteudo = (
     <>
@@ -29,7 +29,7 @@ export default function Perfil() {
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
 
-  // redefinir senha, quem manda o link por e-mail é o firebase (a senha nem fica com a gente)
+  // redefinir senha, o firebase manda o link, a senha nem fica com a gente
   async function redefinirSenha() {
     setErro('')
     setAviso('')
@@ -58,7 +58,7 @@ export default function Perfil() {
         <span>{usuario.email}</span>
       </div>
 
-      {/* quem encerrou a conta ainda ve o perfil, por isso os dados da conta so aparecem se tiver conta */}
+      {/* quem encerrou ainda ve o perfil, os dados da conta so se tiver conta */}
       <dl className="cartao-dados">
         {conta && (
           <div><dt>Chave Pix</dt><dd>{conta.chave_pix}</dd></div>

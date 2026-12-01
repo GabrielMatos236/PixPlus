@@ -1,5 +1,5 @@
 // teste de idempotencia com k6, manda o MSM pix 3 vezes com a msm Idempotency-Key
-// no fim confere no extrato q so teve 1 debito e 1 credito (o dinheiro so mexeu uma vez)
+// no fim o extrato tem q ter so 1 debito e 1 credito
 import http from 'k6/http'
 import { check, fail } from 'k6'
 import { gerarUuid } from './uuid.js'
@@ -21,10 +21,10 @@ if (
 }
 
 const valor = 100
-// 201 no primeiro envio, e a repetição pode voltar 201 de novo (msm resposta do original)
+// 201 no primeiro e a repetição pode voltar 201 de novo, msm resposta do original
 const statusEsperados = http.expectedStatuses(200, 201)
 
-// aqui n é carga, é 1 vu fazendo 1 iteração so, o importante é a repetição
+// aqui n é carga, é 1 vu e 1 iteração, o q importa é a repetição
 export const options = {
   vus: 1,
   iterations: 1,

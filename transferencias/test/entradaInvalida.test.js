@@ -1,4 +1,4 @@
-// testes de entrada esquisita, tem q virar 400/401 e nunca 500 ou 503
+// testes de entrada esquisita, tem q virar 400 ou 401 e nunca 500 ou 503
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -51,7 +51,7 @@ test('caminho com % inválido devolve 400, não 500', async () => {
   assert.equal(resposta.body.erro, 'caminho inválido')
 })
 
-// ----- token com sub que não é uuid (qa 26/11), 401, não 500 -----
+// --- token com sub q n é uuid -> 401 e n 500
 
 test('token assinado com o nosso segredo, mas sub que não é UUID: 401 em todas as rotas', async () => {
   const token = jwt.sign({ sub: 'nao-sou-uuid' }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' })

@@ -8,47 +8,47 @@ import Icone from '../componentes/Icone'
 import LinhaMovimento from '../componentes/LinhaMovimento'
 import BarraNavegacao from '../componentes/BarraNavegacao'
 
-// o id é o q vai no ?tipo= da api, vazio = sem filtro
+// o id vai no ?tipo= da api, vazio é sem filtro
 const FILTROS = [
   { id: '', rotulo: 'Tudo' },
   { id: 'credito', rotulo: 'Entradas' },
   { id: 'debito', rotulo: 'Saídas' },
 ]
-const POR_PAGINA = 20 // paginação, n traz o extrato inteiro de uma vez
+const POR_PAGINA = 20 // paginação pra n trazer tudo de uma vez
 
-// "2026-11" vira "nov". usa o dia 15 meio dia pra fuso horario nenhum jogar pro mes do lado
+// "2026-11" vira "nov", usa dia 15 meio dia pra fuso nenhum jogar pro outro mes
 const mesCurto = (mes) =>
   new Date(`${mes}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
 
-// tipo "Novembro de 2026", com a primeira letra maiuscula
+// tipo "Novembro de 2026"
 function mesAtual() {
   const texto = new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   return texto[0].toUpperCase() + texto.slice(1)
 }
 
-// baixar extrato, pega todas as paginas (de 100 em 100) e monta um csv q abre no excel
-// usa ponto e virgula pra separar e virgula no decimal pq é o padrao do excel em portugues
+// baixar extrato, pega as paginas de 100 em 100 e monta um csv pro excel
+// ponto e virgula pra separar e virgula no decimal pq é o padrao do excel em portugues
 async function baixarCsv(contaId) {
   const linhas = [['data', 'descricao', 'outra conta', 'valor (R$)'].join(';')]
-  // o total de paginas so se sabe dps da primeira chamada, por isso ele é atualizado dentro do loop
+  // o total de paginas so vem dps da primeira chamada, por isso atualiza no loop
   for (let pagina = 1, paginas = 1; pagina <= paginas; pagina++) {
     const e = await chamar(`/contas/${contaId}/extrato?pagina=${pagina}&limite=100`)
     paginas = e.paginas
     for (const l of e.lancamentos) {
-      // debito vira negativo e centavos vira reais so aqui na hora de exportar
+      // debito vira negativo e centavos vira reais so aqui
       const valor = ((l.tipo === 'credito' ? 1 : -1) * l.valor / 100).toFixed(2).replace('.', ',')
       linhas.push([new Date(l.criado_em).toLocaleString('pt-BR'), descricao(l), l.contraparte ?? '', valor].join(';'))
     }
   }
-  // o BOM (aquele caractere invisivel ali no comeco) faz o excel entender q é utf-8 e mostrar os acentos certo
+  // o BOM no comeco faz o excel entender utf-8 e mostrar acento certo
   const arquivo = new Blob(['\uFEFF' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' })
-  // truque pra baixar arquivo pelo navegador, cria um link temporario e clica nele
+  // truque pra baixar, cria um link e clica nele
   const url = URL.createObjectURL(arquivo)
   const link = document.createElement('a')
   link.href = url
   link.download = `extrato-zync-${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
-  URL.revokeObjectURL(url) // libera a memoria do blob
+  URL.revokeObjectURL(url) // libera a memoria
 }
 
 export default function Extrato() {
@@ -62,10 +62,10 @@ export default function Extrato() {
   const [baixando, setBaixando] = useState(false)
   const [erro, setErro] = useState('')
 
-  // 401 desloga, qualquer outro erro mostra na tela
+  // 401 desloga, o resto mostra na tela
   const tratarErro = useCallback((err) => (err.status === 401 ? sair() : setErro(err.message)), [sair])
 
-  // pagina 1 substitui a lista, as seguintes (botao "carregar mais") somam no fim
+  // pagina 1 troca a lista e as do "carregar mais" somam no fim
   const buscar = useCallback(async (contaId, tipo, numero) => {
     setBuscando(true)
     try {
@@ -92,7 +92,7 @@ export default function Extrato() {
     carregarResumo()
   }, [conta, tratarErro])
 
-  // roda de novo td vez q muda o filtro, ai volta pra pagina 1 com o filtro novo
+  // roda de novo qnd muda o filtro e volta pra pagina 1
   useEffect(() => {
     if (!conta) return
     async function primeiraPagina() {
@@ -116,9 +116,9 @@ export default function Extrato() {
     }
   }
 
-  // o resumo vem com os ultimos 6 meses, o ultimo da lista é o mes atual
+  // o resumo vem com 6 meses e o ultimo é o atual
   const doMes = resumo?.meses.at(-1)
-  // maior saida vira a barra mais alta do grafico. o 1 é pra n dividir por zero se td for 0
+  // maior saida é a barra mais alta, o 1 é pra n dividir por zero
   const maiorSaida = Math.max(1, ...(resumo?.meses.map((m) => m.saidas) ?? [0]))
 
   return (
@@ -148,7 +148,7 @@ export default function Extrato() {
           <span className="rotulo-secao sem-margem">Saídas por mês</span>
           <div className="barras" role="img"
             aria-label={`Saídas dos últimos 6 meses: ${resumo.meses.map((m) => `${mesCurto(m.mes)} ${reais(m.saidas)}`).join(', ')}`}>
-            {/* grafico feito na mao com div, a altura de cada barra é proporcional a maior saida (max 96px, min 4px) */}
+            {/* grafico na mao com div, a altura é proporcional a maior saida */}
             {resumo.meses.map((m, i) => (
               <div key={m.mes} className="coluna" title={`${mesCurto(m.mes)}: ${reais(m.saidas)}`}>
                 <div className={i === resumo.meses.length - 1 ? 'barra atual' : 'barra'}
@@ -176,7 +176,7 @@ export default function Extrato() {
 
       <ul className="lista-movimentos extrato">
         {lancamentos?.map((l, i) => {
-          // so poe o cabeçalho do dia qnd o lancamento é de um dia diferente do anterior
+          // cabeçalho do dia so qnd muda de dia
           const dia = diaRelativo(l.criado_em)
           const novoDia = i === 0 || diaRelativo(lancamentos[i - 1].criado_em) !== dia
           return (
@@ -199,8 +199,8 @@ export default function Extrato() {
   )
 }
 
-// o cabeçalho do dia ("HOJE", "ONTEM", "1 DE NOV") entra antes do primeiro lancamento daquele dia
-// usa fragment (<>) pra n criar uma div a mais dentro da ul
+// cabeçalho do dia tipo "HOJE" ou "1 DE NOV" antes do primeiro lancamento do dia
+// fragment pra n criar div a mais na ul
 function FragmentoDia({ dia, children }) {
   return (
     <>

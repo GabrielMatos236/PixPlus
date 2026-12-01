@@ -1,4 +1,4 @@
-// teste de unidade so da conta do cpf, esse nem precisa de banco
+// teste de unidade so da conta do cpf, nem precisa de banco
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cpfValido } from '../src/usuarios/validacao.js'

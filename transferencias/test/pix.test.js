@@ -1,4 +1,4 @@
-// testes do POST /transferencias (o pix) e do GET /transferencias/:id
+// testes do POST /transferencias q é o pix e do GET /transferencias/:id
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -23,7 +23,7 @@ const { config } = await import('../src/config.js')
 
 const app = criarApp()
 
-// usuario logado igual o auth faria no login, um token com o id no "sub"
+// usuario logado igual o auth faria, token com o id no "sub"
 function autorizacao(conta) {
   const token = jwt.sign({ sub: conta.usuario_id }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' })
   return `Bearer ${token}`
@@ -32,8 +32,7 @@ function autorizacao(conta) {
 let maria
 let joao
 
-// cada chamada é um pix novo com a propria Idempotency-Key
-// as repetições com a msm chave ficam no idempotencia.test.js
+// cada chamada é um pix novo com sua Idempotency-Key, as repetições tao no idempotencia.test.js
 function pix(corpo, quem = maria) {
   return request(app)
     .post('/transferencias')
@@ -68,7 +67,7 @@ after(async () => {
   await contas.fechar()
 })
 
-// ----- post /transferencias, caminho feliz -----
+// --- post /transferencias, caminho feliz
 
 test('Pix concluído: 201, dinheiro movido e evento na outbox', async () => {
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 2500 })
@@ -115,7 +114,7 @@ test('a chave é normalizada como em Contas', async () => {
   assert.equal(resposta.body.chave_destino, 'joao@pix')
 })
 
-// ----- post /transferencias, recusas -----
+// --- post /transferencias, recusas
 
 test('saldo insuficiente: 422, transferência gravada como falhou e sem evento', async () => {
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 10001 })
@@ -191,7 +190,7 @@ test('corpo inválido devolve 400 com o campo certo', async () => {
   assert.deepEqual(contas.movimentacoes, [])
 })
 
-// ----- get /transferencias/:id -----
+// --- get /transferencias/:id
 
 test('quem enviou consulta a transferência', async () => {
   const { body: criada } = await pix({ chave_destino: 'joao@pix', valor: 2500 })

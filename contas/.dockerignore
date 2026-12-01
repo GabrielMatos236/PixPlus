@@ -1,5 +1,3 @@
-# oq n entra na imagem docker. o node_modules é instalado la dentro pelo npm ci,
-# o .env tem senha e n pode ir pra imagem, e teste e script n servem em producao
 node_modules
 .env
 test

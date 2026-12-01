@@ -7,8 +7,8 @@ import { copiar } from '../copiar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 
-// minhas chaves, mostra a chave da conta, copia e TROCA (PATCH /contas/{id})
-// cada conta zync tem so uma chave, por isso o "cadastrar nova chave" do design virou "trocar chave"
+// minhas chaves, mostra, copia e TROCA a chave da conta
+// cada conta tem so uma chave entao o "cadastrar nova chave" do design virou "trocar chave"
 export default function Chaves() {
   const { conta, setConta, semConta, carregando, erro: erroSessao, sair } = useSessao()
   const [copiada, setCopiada] = useState(false)
@@ -30,21 +30,21 @@ export default function Chaves() {
 
   async function trocar(e) {
     e.preventDefault()
-    if (salvando) return // trava contra clique duplo
+    if (salvando) return // trava o clique duplo
     setErro('')
     setAviso('')
     setSalvando(true)
     try {
-      // PATCH pq so muda um campo da conta, n substitui ela inteira
+      // PATCH pq so muda um campo e n a conta inteira
       const atualizada = await chamar(`/contas/${conta.id}`, { metodo: 'PATCH', corpo: { chave_pix: novaChave } })
-      setConta(atualizada) // atualiza a sessao com a conta q o back devolveu
+      setConta(atualizada) // atualiza a sessao com oq o back devolveu
       setNovaChave('')
       setTrocandoAberto(false)
       setCopiada(false)
       setAviso('Chave Pix alterada')
     } catch (err) {
       if (err.status === 401) sair()
-      else setErro(err.message) // 409 se a chave ja é de outra conta, 400 se a chave é invalida etc
+      else setErro(err.message) // 409 se a chave ja é de outro, 400 se é invalida...
     } finally {
       setSalvando(false)
     }
@@ -83,11 +83,11 @@ export default function Chaves() {
         <form onSubmit={trocar} className="form-trocar">
           <div className="campo">
             <label htmlFor="nova-chave">Nova chave Pix</label>
-            {/* maxLength 140 é o msm limite q o back aceita pra chave */}
+            {/* 140 é o msm limite do back */}
             <input id="nova-chave" placeholder="E-mail, CPF ou celular" maxLength={140}
               value={novaChave} onChange={(e) => setNovaChave(e.target.value)} required autoFocus />
           </div>
-          {/* a troca é na hora, quem mandar pix pra chave antiga recebe "chave nao encontrada" */}
+          {/* troca na hora, pix pra chave antiga vira "chave nao encontrada" */}
           <p className="nota">A chave atual deixará de funcionar.</p>
           <button type="submit" className="botao-principal" disabled={salvando}>
             {salvando ? 'Trocando...' : 'Trocar chave'}

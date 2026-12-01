@@ -8,17 +8,17 @@ import {
   excluirNotificacao,
 } from './repositorio.js'
 
-// rotas do usuario (o app.js ja poe o validarToken na frente delas)
+// rotas do usuario, o app.js ja poe o validarToken na frente
 export const rotasNotificacoes = Router()
 
-// query string chega como texto, o coerce converte pra numero
+// query string chega como texto e o coerce vira numero
 const esquemaPaginacao = z.object({
   pagina: z.coerce.number().int().positive().default(1),
   limite: z.coerce.number().int().min(1).max(100).default(20),
 })
 
-// o PATCH so aceita exatamente { "lida": true }, o strict recusa qualquer campo a mais
-// (n da pra "desler" uma notificação)
+// o PATCH so aceita { "lida": true } e o strict recusa campo a mais
+// n da pra "desler" kkkk
 const esquemaLeitura = z.object({
   lida: z.literal(true),
 }).strict()
@@ -32,7 +32,7 @@ rotasNotificacoes.get('/', async (req, res) => {
 
   const { pagina, limite } = validacao.data
 
-  // pagina gigante fazia o offset passar do maior numero seguro do js, ai recusa
+  // pagina gigante fazia o offset passar do maior numero seguro do js, daí recusa
   if (!Number.isSafeInteger((pagina - 1) * limite)) {
     throw new ErroHttp(400, 'paginação inválida')
   }
@@ -53,7 +53,7 @@ rotasNotificacoes.patch('/:id', async (req, res) => {
     throw new ErroHttp(400, 'corpo inválido: envie { "lida": true }')
   }
 
-  // id q n é uuid ja responde 404, senao o postgres dava erro e virava 500
+  // id q n é uuid ja vira 404 senao o postgres dava erro e virava 500
   const id = z.uuid().safeParse(req.params.id)
 
   if (!id.success) {
@@ -72,12 +72,12 @@ rotasNotificacoes.patch('/:id', async (req, res) => {
   res.json(notificacao)
 })
 
-// rota interna q o worker do transferencias chama, sem token
-// o nginx bloqueia /interno de fora entao so da pra chamar de dentro da rede do docker
+// rota interna sem token q o worker do transferencias chama
+// o nginx bloqueia /interno de fora, so funciona dentro da rede do docker
 export const rotasEventos = Router()
 
-// formato do evento, tem q bater com o contrato (docs/contratos.md)
-// se vier errado responde 400 e o worker sabe q n adianta tentar de novo
+// formato do evento tem q bater com o docs/contratos.md
+// se vier errado é 400 e o worker sabe q n adianta tentar de novo
 const esquemaEvento = z.object({
   id: z.uuid(),
   tipo: z.literal('transferencia.concluida'),
@@ -100,7 +100,7 @@ rotasEventos.post('/', async (req, res) => {
 
   await receberEvento(validacao.data)
 
-  res.status(204).end() // 204 = deu certo e n tem corpo pra devolver
+  res.status(204).end() // 204 -> deu certo e n tem corpo
 })
 
 rotasNotificacoes.delete('/:id', async (req, res) => {

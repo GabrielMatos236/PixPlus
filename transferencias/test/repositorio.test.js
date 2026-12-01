@@ -1,4 +1,4 @@
-// testes das funcoes do repositorio direto no banco, sem passar pela api
+// testes do repositorio direto no banco sem passar pela api
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -79,8 +79,7 @@ test('concluir duas vezes não grava o segundo evento', async () => {
 
 test('se a outbox falha, o status também não muda (mesma transação)', async () => {
   const t = await novaPendente()
-  // regra temporaria q faz o INSERT na outbox falhar dps do UPDATE do status,
-  // pra provar q os dois voltam juntos (é a msm transação)
+  // regra temporaria q faz o INSERT na outbox falhar dps do UPDATE pra provar q os dois voltam juntos
   await pool.query(`ALTER TABLE outbox ADD CONSTRAINT teste_quebra CHECK (tipo <> 'transferencia.concluida')`)
   try {
     await assert.rejects(repositorio.concluir(t.id))

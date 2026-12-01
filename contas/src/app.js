@@ -6,19 +6,19 @@ import { tratarErros } from './erros.js'
 import { recusarCaractereNulo } from './caractereNulo.js'
 import { rotasContas } from './contas/rotas.js'
 
-// monta o app sem abrir porta, assim os testes usam o msm app sem subir servidor
+// monta o app sem abrir porta pros testes usarem o msm app sem subir servidor
 export function criarApp() {
   const app = express()
-  app.disable('x-powered-by') // n conta pra ninguem q é express
+  app.disable('x-powered-by') // esconde q é express, n tem pq contar isso pra atacante
   app.use(cors({
-    origin: config.CORS_ORIGINS, // so as origens da lista chamam pelo navegador
+    origin: config.CORS_ORIGINS, // so quem ta na lista chama a api pelo navegador
     optionsSuccessStatus: 200,
   }))
-  // le o corpo em json, limite de 10kb pra ninguem mandar um corpo gigante
+  // le o corpo em json com limite de 10kb pra ninguem mandar um corpo gigante e travar tudo
   app.use(express.json({ limit: '10kb' }))
-  app.use(recusarCaractereNulo) // tem q vir logo dps do json, ai o corpo ja ta lido
+  app.use(recusarCaractereNulo) // logo dps do json pq ai o corpo ja ta lido
 
-  // rota de saude, sem token, so pra ver se o servico e o banco tao de pé
+  // rota de saude sem token, pra saber se o servico e o banco tao de pé
   app.get('/contas/saude', async (req, res) => {
     await pool.query('SELECT 1')
     res.json({ servico: 'contas', banco: true })
@@ -26,8 +26,8 @@ export function criarApp() {
 
   app.use(rotasContas)
 
-  // nenhuma rota pegou, 404
+  // chegou aqui é pq nenhuma rota pegou, entao 404
   app.use((req, res) => res.status(404).json({ erro: 'rota não encontrada' }))
-  app.use(tratarErros) // o de erro sempre por ultimo
+  app.use(tratarErros) // sempre por ultimo senao n pega os erros das rotas
   return app
 }

@@ -1,9 +1,8 @@
 import { useId } from 'react'
 
-// formas da logo, com as medidas do desenho original (2048x2048). o "Z" fica no meio
-// cercado pelas linhas de labirinto (bronze). os vaos entre as listras sao
-// transparentes, entao em fundo claro tem q por um fundo escuro atras
-// cada string é um path svg (M = move, L = linha, Z = fecha a forma)
+// formas da logo com as medidas do desenho original 2048x2048
+// o "Z" fica no meio do labirinto e os vaos sao transparentes, em fundo claro precisa de fundo escuro atras
+// cada string é um path svg -> M move, L linha, Z fecha
 const FORMAS = {
   bronze:
     'M1647 1098 L1606 1098 L1604 1604 L1332 1603 L1334 1550 L1552 1550 L1552 1099 L1390 1098 L1350 1139 L1510 1141 L1509 1509 L1046 1509 L1044 1485 L1003 1485 L1001 1796 L305 1795 L304 1837 L1743 1837 L1743 1796 L1140 1794 L1142 1646 L1647 1646Z ' +
@@ -21,7 +20,7 @@ const FORMAS = {
   faixa: 'M591 1429 L1456 564 L1457 564 L1457 625 L627 1455 L591 1455Z',
 }
 
-// os degrades dourados da logo. recebe o id pra cada logo ter os seus e n misturar
+// os degrades dourados, recebe o id pra cada logo ter os seus e n misturar
 function Degrades({ id }) {
   return (
     <>
@@ -78,11 +77,11 @@ function Formas({ id }) {
   )
 }
 
-// logo inteira com o labirinto. "animada" liga o brilho q passa na diagonal
-// a cada 4,5s (a animação respeita o prefers-reduced-motion la no css)
+// logo inteira com o labirinto, o "animada" liga o brilho na diagonal a cada 4,5s
+// respeita o prefers-reduced-motion la no css
 export function LogoCompleta({ tamanho = 250, animada = false }) {
-  // useId gera um id unico, ai cada logo na pagina tem os proprios ids de degrade sem colisão
-  // o replace tira os ":" pq o url(#id) do svg n gosta deles
+  // useId gera id unico pra cada logo ter seus degrades sem colisão
+  // o replace tira os ":" pq o url(#id) do svg n gosta
   const id = useId().replace(/:/g, '')
   return (
     <svg width={tamanho} height={tamanho} viewBox="204 252 1640 1640" fill="none" role="img" aria-label="Logo Zync">
@@ -95,7 +94,7 @@ export function LogoCompleta({ tamanho = 250, animada = false }) {
           <stop offset="0.57" stopColor="#FFF6DC" stopOpacity="0" />
           <stop offset="1" stopColor="#FFF6DC" stopOpacity="0" />
         </linearGradient>
-        {/* o clipPath recorta o brilho no formato da logo, senao ele aparecia como um quadrado passando */}
+        {/* o clipPath recorta o brilho no formato da logo senao passava um quadrado */}
         <clipPath id={`${id}clip`}>
           <path d={FORMAS.bronze} clipRule="evenodd" />
           <path d={FORMAS.cobre} />
@@ -114,8 +113,8 @@ export function LogoCompleta({ tamanho = 250, animada = false }) {
   )
 }
 
-// icone do app, so o miolo da logo (o Z) numa moldura escura. usado na tela de login
-// o viewBox recorta so a parte do meio do desenho original
+// icone do app, so o Z numa moldura escura, usado no login
+// o viewBox recorta so o meio do desenho
 export function LogoIcone({ tamanho = 76 }) {
   const id = useId().replace(/:/g, '')
   return (
@@ -128,7 +127,7 @@ export function LogoIcone({ tamanho = 76 }) {
   )
 }
 
-// marca pequena, chapada sem degrade (Z + cantos cobre), pra ficar do lado do nome nos cabeçalhos
+// marca pequena sem degrade pra ficar do lado do nome nos cabeçalhos
 export function MarcaZ({ tamanho = 28 }) {
   return (
     <svg width={tamanho} height={tamanho} viewBox="580 554 890 890" fill="none" aria-hidden="true">
@@ -138,7 +137,7 @@ export function MarcaZ({ tamanho = 28 }) {
   )
 }
 
-// escreve "Zync" com o Z dourado (o span do Z pega a cor pelo css)
+// escreve "Zync" com o Z dourado pelo css
 export function NomeZync({ tamanho = 30 }) {
   return (
     <span className="nome-zync" style={{ fontSize: tamanho }}>

@@ -5,7 +5,7 @@ if (!endereco) {
   throw new Error('Defina DATABASE_URL para o banco de testes')
 }
 
-// pega o nome do banco do fim da url (postgres://.../notificacoes_test)
+// pega o nome do banco do fim da url
 const nomeBanco = decodeURIComponent(
   new URL(endereco).pathname.slice(1),
 )

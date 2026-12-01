@@ -1,5 +1,5 @@
-// testes do PATCH (trocar chave) e do DELETE (encerrar conta)
-// obs esse arquivo importa o app direto, sem a trava de banco do apoio.js
+// testes do PATCH q troca a chave e do DELETE q encerra a conta
+// esse importa o app direto sem a trava do apoio.js
 import { describe, it, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -11,7 +11,7 @@ import { config } from '../src/config.js'
 
 const app = criarApp()
 
-// gera um jwt valido pro usuario de teste, igual o auth faria
+// gera um jwt valido igual o auth faria
 function gerarToken(usuarioId) {
   return jwt.sign({ sub: usuarioId }, config.JWT_SECRET, {
     algorithm: 'HS256',

@@ -5,12 +5,9 @@ import { chamar } from '../api'
 import { reais } from '../formatar'
 import { auth } from '../firebase'
 
-// tela antiga de "minha conta", era o U e o D do crud da conta no app
-//   trocar chave pix = PATCH  /contas/{id}
-//   encerrar conta   = DELETE /contas/{id}
-// (o C é a tela CriarChave e o R é a tela inicial)
-// obs essa tela n ta mais em rota nenhuma, o /conta agr redireciona pro perfil.
-// ela virou as telas Perfil, Chaves e EncerrarConta
+// tela antiga de minha conta, era o U e o D do crud -> PATCH e DELETE /contas/{id}
+// o C é o CriarChave e o R é o inicio
+// n ta mais em rota nenhuma, virou Perfil, Chaves e EncerrarConta
 export default function MinhaConta() {
   const navegar = useNavigate()
   const [conta, setConta] = useState(null)
@@ -21,7 +18,7 @@ export default function MinhaConta() {
   const [trocando, setTrocando] = useState(false)
   const [avisoChave, setAvisoChave] = useState('')
 
-  // encerrar é em dois passos, o primeiro clique so pede confirmação
+  // encerrar é em dois passos, o primeiro clique so confirma
   const [confirmando, setConfirmando] = useState(false)
   const [encerrando, setEncerrando] = useState(false)
 
@@ -40,7 +37,7 @@ export default function MinhaConta() {
         setSaldo(s.saldo)
       } catch (err) {
         if (err.status === 401) sair()
-        else if (err.status === 404) navegar('/') // sem conta, a tela inicial oferece criar
+        else if (err.status === 404) navegar('/') // sem conta, o inicio oferece criar
         else setErro(err.message)
       }
     }
@@ -63,7 +60,7 @@ export default function MinhaConta() {
       setAvisoChave('Chave Pix alterada')
     } catch (err) {
       if (err.status === 401) sair()
-      else setErro(err.message) // 409 se a chave ja é de outra conta, 400 se é invalida etc
+      else setErro(err.message) // 409 se a chave ja é de outro, 400 se é invalida...
     } finally {
       setTrocando(false)
     }
@@ -75,11 +72,11 @@ export default function MinhaConta() {
     setEncerrando(true)
     try {
       await chamar(`/contas/${conta.id}`, { metodo: 'DELETE' })
-      // sem conta ativa a tela inicial mostra o criar chave pix (da pra abrir outra)
+      // sem conta o inicio mostra o criar chave pix
       navegar('/', { replace: true })
     } catch (err) {
       if (err.status === 401) return sair()
-      // 422 = entrou dinheiro dps q a tela abriu, ai o saldo n ta mais zero
+      // 422 -> entrou dinheiro dps q a tela abriu
       setErro(err.message)
       setConfirmando(false)
       const s = await chamar(`/contas/${conta.id}/saldo`).catch(() => null)

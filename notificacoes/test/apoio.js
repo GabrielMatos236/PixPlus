@@ -1,10 +1,10 @@
 // coisas q os testes do notificacoes usam
-// o verificarBanco vem primeiro de td, é a trava q impede rodar no banco de dev
+// o verificarBanco vem primeiro pq é a trava q impede rodar no banco de dev
 import './verificarBanco.js'
 import { randomUUID } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 
-// import dinamico pra so carregar o app dps da trava
+// so carrega o app, e conecta no banco, dps de passar pela trava
 const { criarApp } = await import('../src/app.js')
 const { pool } = await import('../src/db.js')
 const { config } = await import('../src/config.js')
@@ -12,7 +12,7 @@ const { config } = await import('../src/config.js')
 export { pool }
 export const app = criarApp()
 
-// o notificacoes n fala com o auth, entao o teste gera o jwt direto com o msm segredo
+// o notificacoes n fala com o auth, daí o teste gera o jwt com o msm segredo
 export function novoUsuario() {
   const id = randomUUID()
 

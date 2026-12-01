@@ -1,17 +1,16 @@
 -- Up Migration
--- uma conta por usuario (igual no nubank) e chave pix sempre normalizada
--- se o banco de dev ja tiver duas contas do msm usuario, ou duas chaves
--- q so mudam em maiusculo/espaço, essa migration falha de proposito
--- nesse caso apaga os dados de teste com docker compose down -v
+-- uma conta por usuario igual no nubank e chave pix sempre normalizada
+-- se o banco de dev ja tiver conta repetida essa migration falha de proposito
+-- daí é so apagar com docker compose down -v
 
--- as chaves antigas passam pro formato q a api grava agora (minusculo e sem espaço nas pontas)
+-- as chaves antigas vao pro formato novo -> minusculo e sem espaço
 UPDATE conta SET chave_pix = lower(btrim(chave_pix)) WHERE chave_pix <> lower(btrim(chave_pix));
 
--- o UNIQUE ja cria um indice em usuario_id, ai o indice antigo ficou repetido e sai
+-- o UNIQUE ja cria indice em usuario_id entao o antigo sai
 DROP INDEX idx_conta_usuario;
 ALTER TABLE conta ADD CONSTRAINT conta_usuario_unico UNIQUE (usuario_id);
 
--- msm q algum codigo esqueça de normalizar, o banco n aceita chave fora do padrao
+-- msm se o codigo esquecer de normalizar o banco n aceita
 ALTER TABLE conta ADD CONSTRAINT conta_chave_normalizada
   CHECK (chave_pix = lower(btrim(chave_pix)) AND chave_pix <> '');
 

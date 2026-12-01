@@ -1,14 +1,12 @@
 import { z } from 'zod'
 
-// le e confere as variaveis de ambiente uma vez so, qnd o servico sobe
-// se faltar alguma o servico nem liga, melhor falhar na hora do q no meio de um pix
-// quem valida é o zod, ele confere o tipo e o formato de cada uma
+// le e confere as variaveis de ambiente uma vez so qnd o servico sobe e se não tiver certo nem sobe
 const esquema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   PORT: z.coerce.number().int().positive().default(3000),
-  // o msm segredo do auth, é com ele q a gente confere se o jwt é verdadeiro
+  // o msm segredo do auth pra conferir se o jwt é de vdd
   JWT_SECRET: z.string().min(32, 'precisa ter pelo menos 32 caracteres'),
-  // lista de origens separada por virgula, vira um array de urls
+  // lista de origens separada por virgula -> array de urls
   CORS_ORIGINS: z
     .string()
     .default('http://localhost:5173')
@@ -23,7 +21,7 @@ if (!resultado.success) {
   for (const problema of resultado.error.issues) {
     console.error(`  - ${problema.path.join('.')}: ${problema.message}`)
   }
-  process.exit(1) // sai com erro, o motivo fica no log do docker
+  process.exit(1) // aqui sai o erro e o motivo fica no log do docker
 }
 
 export const config = resultado.data

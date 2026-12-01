@@ -16,17 +16,17 @@ from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.lib import colors
 
 
-# pasta onde ta esse script, ai funciona de qualquer lugar q rodar
+# pasta desse script pra funcionar de qualquer lugar
 RAIZ = Path(__file__).resolve().parent
 RESULTADOS = RAIZ / 'resultados-escala'
 
 
-# o utf-8-sig ignora o BOM, q o powershell costuma colocar no comeco do arquivo
+# o utf-8-sig ignora o BOM q o powershell poe no comeco
 def ler_json(caminho):
     return json.loads(caminho.read_text(encoding='utf-8-sig'))
 
 
-# le os 3 resumos do k6 (1, 2 e 4 replicas) e tira as metricas q interessam de cada um
+# le os 3 resumos do k6, 1, 2 e 4 replicas, e tira as metricas q importam
 def carregar():
     linhas = []
     for replicas in (1, 2, 4):
@@ -69,12 +69,12 @@ def carregar():
     return linhas
 
 
-# formata numero no jeito brasileiro, virgula no lugar do ponto
+# numero no jeito brasileiro com virgula
 def numero(valor, casas=2):
     return f'{valor:.{casas}f}'.replace('.', ',')
 
 
-# desenha o grafico de barras com o reportlab e salva em png e svg
+# desenha o grafico de barras com o reportlab em png e svg
 def grafico(linhas):
     desenho = Drawing(1100, 590)
     desenho.add(Rect(0, 0, 1100, 590, fillColor=colors.white, strokeColor=None))
@@ -223,7 +223,7 @@ As três execuções tiveram zero verificações reprovadas, recusas por saldo i
     (RAIZ / 'resultados-escala.md').write_text(texto, encoding='utf-8')
 
 
-# gera td, o csv com o resumo, o grafico e o relatorio
+# gera td -> csv, grafico e relatorio
 def main():
     linhas = carregar()
     with (RESULTADOS / 'resumo.csv').open('w', encoding='utf-8', newline='') as arquivo:

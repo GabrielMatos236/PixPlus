@@ -6,11 +6,10 @@ import { entrarNoZync, mensagemFirebase } from '../entrada'
 import { MarcaZ, NomeZync } from '../componentes/Logo'
 import Icone from '../componentes/Icone'
 
-// dps do cadastro (ou de um login com e-mail ainda n confirmado) a pessoa continua
-// logada no firebase e fica nessa tela. a tela pergunta pro firebase a cada 3s se o
-// e-mail ja foi confirmado (user.reload()). confirmou, pega um token NOVO do firebase
-// (o guardado ainda diz "n confirmado"), troca pelo nosso jwt e entra
-// funciona ate se abrir o link em outro aparelho, pq quem sabe se confirmou é o firebase
+// dps do cadastro ou login sem e-mail confirmado a pessoa fica aqui logada no firebase
+// a cada 3s pergunta pro firebase se ja confirmou, se sim pega um token NOVO e troca pelo nosso jwt
+// o novo pq o guardado ainda diz q n confirmou
+// funciona ate abrindo o link em outro aparelho
 export default function ConfirmarEmail() {
   const navegar = useNavigate()
   const [email, setEmail] = useState('')
@@ -20,7 +19,7 @@ export default function ConfirmarEmail() {
 
   useEffect(() => {
     let ativo = true
-    let ocupado = false // trava pra n rodar duas conferencias ao msm tempo (o timer e o visibilitychange)
+    let ocupado = false // trava pro timer e o visibilitychange n conferirem junto
     let timer
 
     async function conferir() {
@@ -42,21 +41,21 @@ export default function ConfirmarEmail() {
     }
 
     async function comecar() {
-      await auth.authStateReady() // espera o firebase recarregar a sessao salva no navegador
+      await auth.authStateReady() // espera o firebase carregar a sessao salva
       if (!ativo) return
-      // ninguem logado no firebase, n tem oq esperar aqui, volta pro login
+      // ninguem logado no firebase entao volta pro login
       if (!auth.currentUser) return navegar('/login', { replace: true })
       setEmail(auth.currentUser.email)
       conferir()
-      timer = setInterval(conferir, 3000) // polling, pergunta de novo a cada 3s
+      timer = setInterval(conferir, 3000) // polling, pergunta a cada 3s
     }
     comecar()
 
-    // voltou do app de e-mail pra essa aba, ai confere na hora sem esperar os 3s
+    // voltou do e-mail pra essa aba, confere na hora
     const aoVoltar = () => document.visibilityState === 'visible' && conferir()
     document.addEventListener('visibilitychange', aoVoltar)
 
-    // saiu da tela, para o timer e tira o listener pra n ficar rodando escondido
+    // saiu da tela, para o timer e tira o listener
     return () => {
       ativo = false
       clearInterval(timer)
@@ -72,13 +71,13 @@ export default function ConfirmarEmail() {
       await sendEmailVerification(auth.currentUser)
       setAviso('E-mail reenviado')
     } catch (err) {
-      setErro(mensagemFirebase(err)) // se clicar mt vezes seguidas o firebase da auth/too-many-requests
+      setErro(mensagemFirebase(err)) // se clicar mt o firebase da too-many-requests
     } finally {
       setReenviando(false)
     }
   }
 
-  // limpa tudo (nosso token e o login do firebase) pra poder entrar com outro e-mail
+  // limpa o nosso token e o firebase pra entrar com outro e-mail
   async function outraConta() {
     localStorage.removeItem('token')
     await signOut(auth)
@@ -98,7 +97,7 @@ export default function ConfirmarEmail() {
         Enviamos um link de confirmação para <strong className="email-confirmar">{email || '...'}</strong>.
       </p>
 
-      {/* aria-live pro leitor de tela ler sozinho qnd isso mudar */}
+      {/* aria-live pro leitor de tela ler sozinho qnd mudar */}
       <div className="esperando" role="status" aria-live="polite">
         <span className="bolinha-pulsando" aria-hidden="true" />
         Aguardando confirmação

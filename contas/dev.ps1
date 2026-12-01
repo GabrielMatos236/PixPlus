@@ -1,8 +1,4 @@
-# roda o contas no seu pc, ligado no banco contas do docker (porta 5434)
-# uso, na pasta contas  .\dev.ps1
-# o servico reinicia sozinho qnd vc salva um arquivo. ctrl+c pra parar
-
-# pega a senha do banco no .env da raiz, assim nenhuma senha fica escrita no script
+#Pra rodar o serviço direto no Node
 $arquivoEnv = Join-Path $PSScriptRoot '..\.env'
 $linha = Select-String -Path $arquivoEnv -Pattern '^CONTAS_DB_PASSWORD=(.*)$'
 if (-not $linha) {

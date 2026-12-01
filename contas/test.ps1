@@ -1,6 +1,6 @@
-# roda os testes automatizados do contas num banco separado (contas_test),
+# roda os testes automatizados do contas num banco separado, que é o contas_test,
 # dentro do msm container contas-db. o banco de desenvolvimento n é mexido
-# uso, na pasta contas  .\test.ps1
+# uso -> na pasta contas  .\test.ps1
 
 $raiz = Join-Path $PSScriptRoot '..'
 $linha = Select-String -Path (Join-Path $raiz '.env') -Pattern '^CONTAS_DB_PASSWORD=(.*)$'
