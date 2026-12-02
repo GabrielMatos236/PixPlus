@@ -23,7 +23,6 @@ export function criarValidarToken(segredo) {
     let conteudo
     try {
       // aceita so HS256 e n o algoritmo q o token diz q usa
-      // tem um ataque classico de mandar "alg none" pra pular a assinatura
       conteudo = jwt.verify(token, segredo, { algorithms: ['HS256'] })
     } catch (erro) {
       const mensagem = erro.name === 'TokenExpiredError' ? 'token expirado' : 'token inválido'

@@ -2,10 +2,7 @@ import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { ErroHttp } from '../erros.js'
 
-// confere o token q o front recebe do firebase dps do login, pelo google ou e-mail e senha
-// o firebase-admin confere assinatura, validade e se é desse projeto com as chaves publicas do google
-// so precisa do id do projeto, nenhum segredo fica com a gente
-// nos testes ele é trocado por um falso
+// o firebase-admin confere assinatura, validade e o id do projeto no token de login q vem do front usando as chaves publicas do google, sem segredo com a gente. daí nos testes é trocado por um falso
 
 // o firebase-admin devolve o msm codigo pra token ruim e pra google fora do ar, so a mensagem muda
 // sem isso o google caido virava "token invalido" e a pessoa ia achar q errou
