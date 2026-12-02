@@ -1,11 +1,10 @@
 import { z } from 'zod'
 import { ErroHttp } from '../erros.js'
 
-// confere os dois digitos verificadores do cpf, regra da receita
-// o front tem uma copia so pra avisar na hora mas quem vale é essa
+// confere os dois digitos verificadores do cpf
 export function cpfValido(cpf) {
   if (!/^\d{11}$/.test(cpf)) return false
-  if (/^(\d)\1{10}$/.test(cpf)) return false // tudo igual tipo 111.111.111-11 passa na conta mas é invalido
+  if (/^(\d)\1{10}$/.test(cpf)) return false // pra invalidar um monte de numero repetido
 
   const digitos = cpf.split('').map(Number)
   // multiplica cada digito por um peso q vai diminuindo, soma e pega o resto da divisão por 11

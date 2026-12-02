@@ -1,7 +1,5 @@
-# o .env tem as senhas de vdd e n pode ir pro git, o modelo é o .env.example
 .env
 node_modules/
 *.log
 .vscode/
-# gerados pelo seed do teste de carga
 /carga/usuarios-seed-*.json
