@@ -19,13 +19,6 @@ infra/Dockerfile.padrao -> modelo de Dockerfile que cada serviço copiou: node 2
 infra/dockerignore.padrao -> modelo do .dockerignore que cada serviço copiou
 
 
---- DOCS ---
-
-docs/ferramentas.txt -> cada ferramenta que o projeto usa, no lugar de qual outra e por quê
-docs/evidencia-scale.txt -> saída do comando que conta o X-Replica, provando que o nginx reparte entre as réplicas
-docs/.gitkeep -> arquivo vazio pro git guardar a pasta
-
-
 --- AUTH (login e JWT) ---
 
 auth/Dockerfile -> imagem do Auth, igual ao Dockerfile.padrao

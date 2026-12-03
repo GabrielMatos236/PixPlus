@@ -30,7 +30,6 @@ export async function chamar(caminho, { metodo = 'GET', corpo, cabecalhos } = {}
 }
 
 // gera um uuid v4 pra Idempotency-Key
-// n usa crypto.randomUUID() pq so existe em https ou localhost e no celular pelo ip do notebook o pix quebrava
 export function gerarUuid() {
   const b = crypto.getRandomValues(new Uint8Array(16))
   b[6] = (b[6] & 0x0f) | 0x40 // esses bits marcam q é versao 4
