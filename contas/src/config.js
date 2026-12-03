@@ -6,6 +6,7 @@ const esquema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   // o msm segredo do auth pra conferir se o jwt é de vdd
   JWT_SECRET: z.string().min(32, 'precisa ter pelo menos 32 caracteres'),
+  SALDO_INICIAL: z.coerce.number().int().min(0).default(0),
   // lista de origens separada por virgula -> array de urls
   CORS_ORIGINS: z
     .string()

@@ -98,6 +98,7 @@ services:
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
       JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      SALDO_INICIAL: ${SALDO_INICIAL:-10000}
     depends_on:
       contas-db:
         condition: service_healthy

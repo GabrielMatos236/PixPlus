@@ -10,14 +10,32 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // --- conta
 
 // so precisa do usuario e da chave, o id e o criada_em o banco gera sozinho
-export async function criarConta(usuarioId, chavePix) {
-  const { rows } = await pool.query(
-    `INSERT INTO conta (usuario_id, chave_pix)
-     VALUES ($1, $2)
-     RETURNING id, usuario_id, chave_pix, criada_em, encerrada_em`,
-    [usuarioId, chavePix],
-  )
-  return rows[0]
+export async function criarConta(usuarioId, chavePix, saldoInicial = 0){
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const { rows: [conta] } = await client.query(
+      `INSERT INTO conta (usuario_id, chave_pix)
+       VALUES ($1, $2)
+       RETURNING id, usuario_id, chave_pix, criada_em, encerrada_em`,
+      [usuarioId, chavePix],
+    )
+    if (saldoInicial > 0) {
+      await client.query(
+        `INSERT INTO lancamento (conta_id, tipo, valor)
+         VALUES ($1, 'credito', $2)`,
+        [conta.id, saldoInicial],
+      )
+    }
+    await client.query('COMMIT')
+    return conta
+  } catch (erro) {
+    // erro UNIQUE responde 409 caso a chave ja exista, o resto 500
+    await client.query('ROLLBACK')
+    throw erro
+  } finally {
+    client.release()
+  }
 }
 
 export async function buscarContaPorId(id) {

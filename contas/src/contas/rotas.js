@@ -86,7 +86,7 @@ rotasContas.post('/contas', async (req, res) => {
   const { chave_pix } = validar(esquemaCriarConta, req.body)
 
   try {
-    const conta = await criarConta(req.usuarioId, chave_pix)
+    const conta = await criarConta(req.usuarioId, chave_pix, config.SALDO_INICIAL)
     res.status(201).json(conta)
   } catch (erro) {
     // o constraint fala qual UNIQUE estourou pra mandar a msg certa
