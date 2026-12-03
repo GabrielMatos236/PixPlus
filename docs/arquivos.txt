@@ -1,0 +1,278 @@
+ARQUIVOS DO PIXPLUS (ZYNC)
+================================
+cada arquivo do repositório com uma frase do que tem nele
+os caminhos começam na raiz do repo. seta "->" = o que o arquivo faz
+
+
+--- RAIZ ---
+
+README.md -> passo a passo pra instalar as ferramentas, subir tudo com docker compose, ver os bancos e escalar com --scale
+docker-compose.yml -> sobe os 4 postgres, os 4 serviços, o worker-outbox e o nginx, cada um com healthcheck e volume
+.env.example -> modelo do .env com as senhas dos 4 bancos, o JWT_SECRET, o CORS_ORIGINS, o FIREBASE_PROJECT_ID e o DB_POOL_MAX
+.gitignore -> deixa o .env e o node_modules fora do git
+
+
+--- INFRA ---
+
+infra/nginx.conf -> a porta de entrada na 80: manda /auth, /contas, /transferencias e /notificacoes pro serviço certo, bloqueia /interno e reparte entre réplicas
+infra/Dockerfile.padrao -> modelo de Dockerfile que cada serviço copiou: node 22 alpine, npm ci, roda como usuário node, migrations e depois o server
+infra/dockerignore.padrao -> modelo do .dockerignore que cada serviço copiou
+
+
+--- DOCS ---
+
+docs/ferramentas.txt -> cada ferramenta que o projeto usa, no lugar de qual outra e por quê
+docs/evidencia-scale.txt -> saída do comando que conta o X-Replica, provando que o nginx reparte entre as réplicas
+docs/.gitkeep -> arquivo vazio pro git guardar a pasta
+
+
+--- AUTH (login e JWT) ---
+
+auth/Dockerfile -> imagem do Auth, igual ao Dockerfile.padrao
+auth/.dockerignore -> deixa node_modules, .env, testes e scripts fora da imagem
+auth/package.json -> dependências do Auth (express, pg, zod, argon2, jsonwebtoken, firebase-admin) e o script de teste
+auth/package-lock.json -> versões exatas de cada dependência, gerado pelo npm
+auth/dev.ps1 -> roda o Auth direto no Node, fora do Docker, lendo as senhas do .env
+auth/test.ps1 -> cria o banco auth_test e roda os testes nele sem mexer no banco de desenvolvimento
+
+auth/migrations/1793243467463_cria-usuario.sql -> cria a tabela usuario com e-mail e cpf únicos e CHECK de e-mail minúsculo
+auth/migrations/1794430706590_usuario-firebase.sql -> adiciona firebase_uid, deixa senha_hash opcional e exige senha OU firebase
+
+auth/src/server.js -> abre a porta 3000 e desliga direito no SIGTERM, fechando o pool
+auth/src/app.js -> monta o Express: cors, json de até 10 kb, caractere nulo, rota de saúde, rotas de usuário e do Firebase, 404 e erros
+auth/src/config.js -> lê e confere as variáveis de ambiente com zod e não deixa o serviço subir se faltar algo
+auth/src/db.js -> cria o pool de até 10 conexões com o Postgres do Auth
+auth/src/erros.js -> classe ErroHttp e o middleware que transforma erro em resposta 400, 401, 404, 500...
+auth/src/caractereNulo.js -> recusa com 400 corpo ou query com \u0000, que o Postgres não aceita
+auth/src/autenticacao/emitirToken.js -> assina o nosso JWT com o id do usuário no sub, válido por 1 hora
+auth/src/autenticacao/validarToken.js -> middleware que confere o JWT (só HS256, sub precisa ser UUID) e põe req.usuarioId
+auth/src/firebase/verificador.js -> confere o token do Firebase com verifyIdToken e separa 401 (token ruim) de 503 (Google fora)
+auth/src/usuarios/rotas.js -> POST /auth/cadastro e /auth/login com senha própria (argon2) e GET /auth/eu
+auth/src/usuarios/rotasFirebase.js -> POST /auth/firebase: troca o token do Firebase pelo nosso JWT e cria o usuário no primeiro acesso
+auth/src/usuarios/repositorio.js -> todo o SQL da tabela usuario (criar, buscar por e-mail, por uid do Firebase e por id)
+auth/src/usuarios/validacao.js -> regras do zod pro cadastro, login e Firebase, e a conta dos dígitos do CPF
+
+auth/test/cadastro.test.js -> testa o POST /auth/cadastro num Postgres de verdade
+auth/test/login.test.js -> testa o POST /auth/login (senha certa, errada e e-mail que não existe)
+auth/test/eu.test.js -> testa o GET /auth/eu e o JWT faltando, falso, vencido ou adulterado
+auth/test/firebase.test.js -> testa o POST /auth/firebase com um verificador falso, incluindo dois primeiros acessos juntos
+auth/test/cors.test.js -> testa que só as origens liberadas recebem o cabeçalho do CORS
+auth/test/entradaInvalida.test.js -> testa que caractere nulo vira 400 e não 500
+auth/test/validacao.test.js -> testa só a conta do CPF, sem banco
+
+
+--- CONTAS (contas, lançamentos, saldo) ---
+
+contas/Dockerfile -> imagem do Contas, com a opção de instalar as dependências de teste em development
+contas/.dockerignore -> deixa node_modules, .env, testes e scripts fora da imagem
+contas/package.json -> dependências do Contas e o script de teste
+contas/package-lock.json -> versões exatas de cada dependência, gerado pelo npm
+contas/dev.ps1 -> roda o Contas direto no Node, fora do Docker
+contas/test.ps1 -> cria o banco contas_test e roda os testes nele
+
+contas/migrations/1793300000000_cria-conta.sql -> cria a tabela conta (usuario_id sem FK, porque o usuário está no banco do Auth)
+contas/migrations/1793300000001_cria-lancamento.sql -> cria a tabela lancamento (débito ou crédito, valor em centavos, só INSERT)
+contas/migrations/1793900000000_uma-conta-por-usuario.sql -> uma conta por usuário e chave Pix sempre minúscula e sem espaço
+contas/migrations/1793900000002_adicionar-encerrada-em.sql -> adiciona encerrada_em: nulo é conta ativa, com data é encerrada
+contas/migrations/1793900000003_unique-transferencia-tipo.sql -> tentativa de UNIQUE que não criou nada (ficou porque já rodou em todos os bancos)
+contas/migrations/1793900000004_unique-transferencia-tipo-de-verdade.sql -> cria de verdade o UNIQUE (transferencia_id, tipo): um débito e um crédito por Pix
+contas/migrations/1793900000005_reabrir-conta.sql -> troca os UNIQUE por índices parciais pra quem encerrou poder abrir outra conta
+
+contas/src/server.js -> abre a porta 3000 e desliga direito no SIGTERM
+contas/src/app.js -> monta o Express com cors, json, caractere nulo, saúde, rotas de conta, 404 e erros
+contas/src/config.js -> lê e confere as variáveis de ambiente com zod
+contas/src/db.js -> cria o pool de até 10 conexões com o Postgres do Contas
+contas/src/erros.js -> classe ErroHttp e o middleware de erros
+contas/src/caractereNulo.js -> recusa com 400 o caractere nulo
+contas/src/autenticacao/validarToken.js -> cópia do middleware que confere o JWT
+contas/src/contas/rotas.js -> o CRUD da conta, depósito, saldo, extrato, resumo e as rotas /interno que o Transferências chama
+contas/src/contas/repositorio.js -> todo o SQL do Contas, incluindo o executarMovimentacao (lock da origem, idempotência, débito e crédito)
+contas/src/contas/validacao.js -> regras do zod pra chave Pix, depósito, movimentação, paginação do extrato e busca interna
+
+contas/test/apoio.js -> coisas que os testes usam: trava do banco _test, app, gerar usuário com token e limpar tabelas
+contas/test/contas.test.js -> testa criar, buscar, encerrar e abrir outra conta
+contas/test/crud.test.js -> testa o PATCH que troca a chave e o DELETE que encerra a conta
+contas/test/lancamentos.test.js -> testa depósito, saldo e extrato
+contas/test/extratoResumo.test.js -> testa a contraparte no extrato, o filtro por tipo e o resumo de entradas e saídas
+contas/test/movimentacoes.test.js -> testa o POST /interno/movimentacoes (débito e crédito de um Pix)
+contas/test/movimentacaoIdempotente.test.js -> testa que o mesmo transferencia_id duas vezes não debita duas vezes
+contas/test/concorrencia.test.js -> 50 Pix de R$ 10 juntos numa conta com R$ 100: só 10 passam e o saldo nunca fica negativo
+contas/test/contaEncerrada.test.js -> testa que conta encerrada não recebe dinheiro nem quando o depósito chega junto com o DELETE
+contas/test/interno.test.js -> testa as rotas /interno que só o Transferências usa
+contas/test/entradaInvalida.test.js -> testa que entrada esquisita vira 400 ou 401 e nunca 500
+
+
+--- TRANSFERÊNCIAS (Pix, idempotência, outbox, worker) ---
+
+transferencias/Dockerfile -> imagem do Transferências, usada também pelo worker-outbox com outro comando
+transferencias/.dockerignore -> deixa node_modules, .env, testes e scripts fora da imagem
+transferencias/package.json -> dependências do Transferências e o script de teste
+transferencias/package-lock.json -> versões exatas de cada dependência, gerado pelo npm
+transferencias/dev.ps1 -> roda o Transferências direto no Node, fora do Docker
+transferencias/test.ps1 -> cria o banco transferencias_test e roda os testes nele
+
+transferencias/migrations/1793700000000_cria-transferencia.sql -> cria a tabela transferencia (status pendente/concluida/falhou, UNIQUE da Idempotency-Key)
+transferencias/migrations/1793700000001_cria-outbox.sql -> cria a tabela outbox, a fila de eventos que o worker lê
+transferencias/migrations/1793800000000_atualizada-em-automatica.sql -> trigger que grava atualizada_em sozinho em todo UPDATE de transferencia
+
+transferencias/src/server.js -> abre a porta 3000, liga a rotina de pendentes a cada minuto e desliga direito no SIGTERM
+transferencias/src/app.js -> monta o Express com cors, json, caractere nulo, saúde, rotas do Pix, 404 e erros
+transferencias/src/config.js -> lê e confere as variáveis de ambiente com zod, incluindo o CONTAS_URL
+transferencias/src/db.js -> cria o pool de até 10 conexões com o Postgres do Transferências
+transferencias/src/erros.js -> classe ErroHttp e o middleware de erros
+transferencias/src/caractereNulo.js -> recusa com 400 o caractere nulo
+transferencias/src/autenticacao/validarToken.js -> cópia do middleware que confere o JWT
+transferencias/src/transferencias/rotas.js -> POST /transferencias (o Pix em 5 passos, com Idempotency-Key) e GET /transferencias/:id
+transferencias/src/transferencias/repositorio.js -> SQL da transferencia: criar pendente, concluir (status + outbox juntos), falhar e reservar pendentes
+transferencias/src/transferencias/validacao.js -> regras do zod pro corpo do Pix e leitura da Idempotency-Key
+transferencias/src/contas/clienteContas.js -> único arquivo que chama o Contas por HTTP: timeout de 2 s, 3 tentativas, busca de contas e movimentar
+transferencias/src/pendentes/rotina.js -> a cada minuto termina os Pix que ficaram pendentes porque o Contas caiu no meio
+transferencias/src/worker/index.js -> o loop do worker-outbox: chama o processarLote sem parar e espera 1 s quando a outbox está vazia
+transferencias/src/worker/processarLote.js -> pega até 50 eventos com FOR UPDATE SKIP LOCKED, entrega e marca processado ou agenda nova tentativa
+transferencias/src/worker/entregarEvento.js -> faz o POST de um evento pro Notificações e diz se falhou por recusa (4xx) ou por queda
+
+transferencias/test/contasFalso.js -> um Contas de mentira com as rotas /interno, pros testes não dependerem do Contas de verdade
+transferencias/test/pix.test.js -> testa o POST /transferencias e o GET /transferencias/:id
+transferencias/test/idempotencia.test.js -> testa que o mesmo Pix várias vezes com a mesma Idempotency-Key só debita uma vez
+transferencias/test/tentativas.test.js -> testa as 3 tentativas quando o Contas falha
+transferencias/test/pendentes.test.js -> testa a rotina que termina os Pix pendentes
+transferencias/test/worker.test.js -> testa o worker: Notificações fora não perde aviso e só evento recusado vira erro
+transferencias/test/repositorio.test.js -> testa o repositório direto no banco, sem passar pela API
+transferencias/test/tabelas.test.js -> testa as regras do banco: UNIQUE, CHECK, trigger e SKIP LOCKED
+transferencias/test/saude.test.js -> testa a rota de saúde, o 404 e que as rotas pedem token
+transferencias/test/entradaInvalida.test.js -> testa que entrada esquisita vira 400 ou 401 e nunca 500 ou 503
+
+
+--- NOTIFICAÇÕES (avisos) ---
+
+notificacoes/Dockerfile -> imagem do Notificações
+notificacoes/.dockerignore -> deixa node_modules, .env, testes e scripts fora da imagem
+notificacoes/package.json -> dependências do Notificações e o script de teste
+notificacoes/package-lock.json -> versões exatas de cada dependência, gerado pelo npm
+notificacoes/test.ps1 -> roda os testes no banco notificacoes_test
+
+notificacoes/migrations/1793900000000_cria-notificacoes.sql -> cria evento_recebido (id do evento único, contra aviso repetido) e notificacao
+
+notificacoes/src/server.js -> abre a porta 3000 e desliga direito no SIGTERM
+notificacoes/src/app.js -> monta o Express: saúde, /notificacoes com JWT e /interno/eventos sem JWT pro worker
+notificacoes/src/config.js -> lê e confere as variáveis de ambiente com zod
+notificacoes/src/db.js -> cria o pool de até 10 conexões com o Postgres do Notificações
+notificacoes/src/erros.js -> classe ErroHttp e o middleware de erros
+notificacoes/src/autenticacao/validarToken.js -> cópia do middleware que confere o JWT
+notificacoes/src/notificacoes/rotas.js -> listar, marcar como lida e apagar avisos, e receber o evento do worker
+notificacoes/src/notificacoes/repositorio.js -> SQL dos avisos; receberEvento ignora evento repetido e cria "Você enviou" e "Você recebeu"
+
+notificacoes/test/apoio.js -> coisas que os testes usam, com a trava do banco _test primeiro
+notificacoes/test/verificarBanco.js -> trava que só deixa os testes rodarem num banco terminado em _test
+notificacoes/test/notificacoes.test.js -> testa as rotas de aviso e o recebimento de evento, inclusive repetido
+
+
+--- FRONT (React + Vite) ---
+
+front/package.json -> dependências do front (react, react-router-dom, firebase, qrcode.react) e os scripts dev, build e lint
+front/package-lock.json -> versões exatas de cada dependência, gerado pelo npm
+front/vite.config.js -> proxy do Vite que manda /auth, /contas, /transferencias e /notificacoes pro nginx
+front/index.html -> a página que o navegador abre, onde o React é montado
+front/.env.example -> modelo do .env.local com as chaves VITE_FIREBASE_*
+front/.gitignore -> deixa node_modules, dist e .env.local fora do git
+front/eslint.config.js -> regras do eslint pro React (hooks no lugar certo)
+front/README.md -> README padrão do template React + Vite, não foi mexido
+front/public/favicon.svg -> ícone da aba do navegador
+front/public/icons.svg -> ícones que vieram do template do Vite
+front/public/zync-icone-app.svg -> ícone do app Zync
+
+front/src/main.jsx -> ponto de partida: monta o App dentro do BrowserRouter
+front/src/App.jsx -> as rotas das telas, a RotaPrivada (sem token vai pro login) e a splash de 1,5 s
+front/src/api.js -> chamar(): o fetch que põe o Bearer e transforma erro em Error com status; e o gerarUuid da Idempotency-Key
+front/src/sessao.js -> useSessao (busca usuário e conta, 401 desloga) e useSair
+front/src/firebase.js -> configura o Firebase do front com as chaves do .env.local
+front/src/entrada.js -> entrarNoZync (troca o token do Firebase pelo nosso JWT) e as mensagens de erro do Firebase em português
+front/src/formatar.js -> formata dinheiro, data, hora e descrição de lançamento pra tela
+front/src/copiar.js -> copia texto pra área de transferência, com jeito antigo pro celular pelo IP
+front/src/pixCopiaECola.js -> monta e lê o código Pix copia e cola (BR Code) do QR Code
+front/src/index.css -> o CSS das telas
+front/src/paleta.css -> as cores do tema escuro com dourado
+
+front/src/paginas/Splash.jsx -> tela de abertura com a logo, pula ao tocar
+front/src/paginas/Login.jsx -> login com e-mail e senha no Firebase e "esqueci minha senha"
+front/src/paginas/Cadastro.jsx -> cadastro com nome, e-mail, CPF e senha: cria no Firebase, no Auth e manda o e-mail de confirmação
+front/src/paginas/ConfirmarEmail.jsx -> espera o e-mail ser confirmado (confere a cada 3 s) e aí pega o nosso JWT
+front/src/paginas/Inicio.jsx -> tela inicial: saldo, últimos movimentos, atalhos e avisos novos a cada 10 s
+front/src/paginas/EnviarPix.jsx -> envia o Pix com Idempotency-Key reaproveitada em caso de erro e mostra o comprovante
+front/src/paginas/Receber.jsx -> mostra a chave e o QR Code pra receber e faz depósito
+front/src/paginas/Extrato.jsx -> extrato paginado com abas de entradas e saídas e o resumo do mês
+front/src/paginas/Notificacoes.jsx -> lista de avisos (rota /avisos), marcar como lido e apagar
+front/src/paginas/Perfil.jsx -> dados do usuário, troca de senha pelo Firebase e links pra chaves e encerrar conta
+front/src/paginas/Chaves.jsx -> mostra e troca a chave Pix (o PATCH do CRUD)
+front/src/paginas/EncerrarConta.jsx -> encerra a conta em dois cliques (o DELETE do CRUD)
+front/src/paginas/MinhaConta.jsx -> tela antiga que não está em nenhuma rota (virou Perfil, Chaves e Encerrar conta)
+
+front/src/componentes/BarraNavegacao.jsx -> barra de abas de baixo (Início, Pix, Extrato, Perfil)
+front/src/componentes/CriarChave.jsx -> tela de criar a chave Pix pra quem ainda não tem conta (o POST do CRUD)
+front/src/componentes/CampoValor.jsx -> campo de dinheiro tipo maquininha, que guarda sempre em centavos
+front/src/componentes/LinhaMovimento.jsx -> uma linha de movimentação do extrato e do início
+front/src/componentes/Icone.jsx -> os ícones do design feitos à mão em SVG
+front/src/componentes/Logo.jsx -> a logo do Zync (o Z no labirinto) em SVG
+front/src/componentes/Voltar.jsx -> a seta de voltar do canto de cima
+
+
+--- CARGA (testes de carga com k6 e resultados) ---
+
+carga/seed.mjs -> cria N usuários com conta e depósito pela API de verdade e salva num json pros scripts do k6
+carga/uuid.js -> gera UUID dentro do k6 pra Idempotency-Key
+carga/cadastro-login.js -> k6: 10 usuários virtuais fazendo 100 cadastros e logins
+carga/login-saldo.js -> k6: 200 usuários virtuais fazendo login e vendo saldo por 30 s
+carga/pix.js -> k6: 500 usuários virtuais mandando Pix entre 20 contas por 30 s, o que mais força a concorrência
+carga/pix-cruzado.js -> k6: A manda pra B e B pra A ao mesmo tempo 1000 vezes, o caso que dava deadlock
+carga/idempotencia.js -> k6: manda o mesmo Pix 3 vezes com a mesma Idempotency-Key e confere um débito só
+carga/pix-queda-notificacoes.js -> k6: 1000 Pix com o Notificações derrubado, depois confere que todos os avisos chegam
+carga/escala.js -> k6: muitos Pix entre 10000 contas pra comparar 1, 2 e 4 réplicas
+carga/testar-queda-replica.ps1 -> roda o escala.js com 4 réplicas, mata uma do Transferências no meio e salva os resultados
+carga/coletar-saldos.ps1 -> pega a soma dos saldos e as contas negativas antes e depois de um teste
+carga/verificar-saldos.mjs -> roda dentro do container do Contas e chama o /interno/verificacao
+carga/eventos-workers.sql -> enche a outbox com 10000 eventos falsos pra testar dois workers juntos
+carga/auditar-lancamentos-escala.sql -> confere que cada Pix do teste de escala tem exatamente um débito e um crédito
+carga/auditar-queda-replica-lancamentos.sql -> mesma conferência, no teste de queda de réplica
+carga/auditar-queda-replica-transferencias.sql -> conta as transferências por status durante a queda de réplica
+carga/gerar-grafico-escala.py -> gera o gráfico do teste de escala a partir do resumo.csv
+carga/gerar-relatorio-queda-replica.py -> gera o relatório e o gráfico do teste de queda de réplica
+carga/__pycache__/gerar-grafico-escala.cpython-313.pyc -> arquivo compilado do Python, entrou no git sem querer
+carga/__pycache__/gerar-relatorio-queda-replica.cpython-313.pyc -> arquivo compilado do Python, entrou no git sem querer
+carga/.gitkeep -> arquivo vazio pro git guardar a pasta
+
+carga/resultados-cadastro-login.md -> tempos do teste de cadastro e login
+carga/resultados-login-saldo.md -> primeira medição de login e saldo (p95 de 6,38 s por causa do argon2 pesado)
+carga/resultados-login-saldo-argon2.md -> medição de login e saldo depois de deixar o argon2 mais leve
+carga/resultados-pix.md -> teste de Pix da versão ingênua (sem lock), que deixou contas negativas
+carga/resultados-escala.md -> resultados com 1, 2 e 4 réplicas
+carga/resultados-queda-replica.md -> procedimento, cronologia e resultado da queda de uma réplica
+carga/auditoria-queda-notificacoes.txt -> saída da conferência da outbox depois da queda do Notificações
+carga/auditoria-workers-10000.txt -> saída da conferência dos 10000 eventos com dois workers
+carga/logs-workers-10000.txt -> log dos dois workers dividindo os 10000 eventos
+carga/lote-workers-10000.json -> dados do lote de 10000 eventos do teste dos workers
+carga/resultados-escala/resumo.csv -> tabela com Pix por segundo, p95 e falhas pra 1, 2 e 4 réplicas
+carga/resultados-escala/escala-1.json -> resumo do k6 com 1 réplica
+carga/resultados-escala/escala-2.json -> resumo do k6 com 2 réplicas
+carga/resultados-escala/escala-4.json -> resumo do k6 com 4 réplicas
+carga/resultados-escala/auditoria-lancamentos.json -> resultado da auditoria de lançamentos do teste de escala
+carga/resultados-escala/grafico-escala.png -> gráfico do teste de escala em imagem
+carga/resultados-escala/grafico-escala.svg -> gráfico do teste de escala em SVG
+carga/resultados-queda-replica/execucao-1/comparacao.csv -> sem queda x com queda: Pix, Pix por segundo, p95 e falhas
+carga/resultados-queda-replica/execucao-1/resumo-k6.json -> resumo do k6 da queda de réplica
+carga/resultados-queda-replica/execucao-1/metadados.json -> horários e parâmetros da execução da queda de réplica
+carga/resultados-queda-replica/execucao-1/auditoria.json -> resultado da auditoria da queda de réplica
+carga/resultados-queda-replica/execucao-1/saldos-antes.json -> soma dos saldos antes da queda de réplica
+carga/resultados-queda-replica/execucao-1/saldos-depois.json -> soma dos saldos depois da queda de réplica
+carga/resultados-queda-replica/execucao-1/grafico-queda-replica.png -> gráfico da queda de réplica em imagem
+carga/resultados-queda-replica/execucao-1/grafico-queda-replica.svg -> gráfico da queda de réplica em SVG
+carga/resultados-saldos-antes.json -> soma dos saldos antes do teste de Pix
+carga/resultados-saldos-depois.json -> soma dos saldos depois do teste de Pix
+carga/resultados-saldos-conferencia.json -> conferência dos saldos de um teste
+carga/resultados-saldos-escala-1-antes.json -> soma dos saldos antes do teste com 1 réplica
+carga/resultados-saldos-escala-1-depois.json -> soma dos saldos depois do teste com 1 réplica
+carga/resultados-saldos-escala-2-antes.json -> soma dos saldos antes do teste com 2 réplicas
+carga/resultados-saldos-escala-2-depois.json -> soma dos saldos depois do teste com 2 réplicas
+carga/resultados-saldos-escala-4-antes.json -> soma dos saldos antes do teste com 4 réplicas
+carga/resultados-saldos-escala-4-depois.json -> soma dos saldos depois do teste com 4 réplicas
+carga/resultados-saldos-etapa3-antes.json -> soma dos saldos antes do teste da etapa 3 (com lock)
+carga/resultados-saldos-etapa3-depois.json -> soma dos saldos depois do teste da etapa 3 (com lock)
