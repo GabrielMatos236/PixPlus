@@ -28,10 +28,8 @@ import {
 
 export const rotasContas = Router()
 const validarToken = criarValidarToken(config.JWT_SECRET)
-const DUPLICADO = '23505' // codigo do postgres qnd estoura um UNIQUE
+const DUPLICADO = '23505'
 
-// pega a conta pelo id da url e garante q é de quem ta logado
-// 404 se n existe e 403 se é de outra pessoa, o id vem do token entao n da pra fingir
 async function contaDoUsuario(req) {
   const conta = await buscarContaPorId(req.params.id)
   if (!conta) throw new ErroHttp(404, 'conta não encontrada')
@@ -39,15 +37,10 @@ async function contaDoUsuario(req) {
   return conta
 }
 
-// barra operação em conta encerrada
 function recusarEncerrada(conta) {
   if (conta.encerrada_em) throw new ErroHttp(422, 'conta encerrada')
 }
 
-// --- rotas internas sem jwt, o nginx bloqueia /interno de fora
-
-// ?chave=... acha a conta de destino de um pix
-// ?usuario_id=... acha a conta de origem, a de quem ta logado
 rotasContas.get('/interno/contas', async (req, res) => {
   const { chave, usuario_id } = validar(esquemaBuscaInterna, req.query)
 
@@ -58,13 +51,11 @@ rotasContas.get('/interno/contas', async (req, res) => {
   res.json(conta)
 })
 
-// pros testes de carga conferirem se o dinheiro bate, nada sumiu nem apareceu
 rotasContas.get('/interno/verificacao', async (req, res) => {
   const resultado = await verificacao()
   res.json(resultado)
 })
 
-// debito na origem e credito no destino numa transação so, quem chama é o transferencias
 rotasContas.post('/interno/movimentacoes', async (req, res) => {
   const dados = validar(esquemaMovimentacao, req.body)
   const resultado = await executarMovimentacao(
@@ -76,12 +67,8 @@ rotasContas.post('/interno/movimentacoes', async (req, res) => {
   res.status(201).json(resultado)
 })
 
-// --- daqui pra baixo td q comeca com /contas precisa de jwt valido
 rotasContas.use('/contas', validarToken)
 
-// --- rotas com jwt
-
-// cria a conta, o C do crud. é sempre do usuario do token
 rotasContas.post('/contas', async (req, res) => {
   const { chave_pix } = validar(esquemaCriarConta, req.body)
 
@@ -89,7 +76,6 @@ rotasContas.post('/contas', async (req, res) => {
     const conta = await criarConta(req.usuarioId, chave_pix, config.SALDO_INICIAL)
     res.status(201).json(conta)
   } catch (erro) {
-    // o constraint fala qual UNIQUE estourou pra mandar a msg certa
     if (erro.code === DUPLICADO && erro.constraint === 'conta_usuario_unico') {
       throw new ErroHttp(409, 'você já tem uma conta')
     }
@@ -98,7 +84,6 @@ rotasContas.post('/contas', async (req, res) => {
   }
 })
 
-// antes do /contas/:id senao o express acha q "minha" é um id
 rotasContas.get('/contas/minha', async (req, res) => {
   const conta = await buscarContaPorUsuario(req.usuarioId)
   if (!conta) throw new ErroHttp(404, 'você ainda não tem conta')
@@ -114,12 +99,10 @@ rotasContas.post('/contas/:id/depositos', async (req, res) => {
   const conta = await contaDoUsuario(req)
   recusarEncerrada(conta)
 
-  // o depositar() confere de novo com a conta travada, essa aqui so evita abrir transação a toa
   const lancamento = await depositar(conta.id, valor)
   res.status(201).json(lancamento)
 })
 
-// saldo n fica numa coluna, é a soma dos lancamentos, ta no repositorio
 rotasContas.get('/contas/:id/saldo', async (req, res) => {
   const conta = await contaDoUsuario(req)
 
@@ -135,14 +118,11 @@ rotasContas.get('/contas/:id/extrato', async (req, res) => {
   res.json(extrato)
 })
 
-// somas pra tela inicial e pro extrato -> hoje, entradas e saidas do mes e grafico dos 6 meses
-// funciona tb pra conta encerrada
 rotasContas.get('/contas/:id/resumo', async (req, res) => {
   const conta = await contaDoUsuario(req)
   res.json(await resumo(conta.id))
 })
 
-// troca a chave pix, o U do crud
 rotasContas.patch('/contas/:id', async (req, res) => {
   const { chave_pix } = validar(esquemaAtualizarChave, req.body)
   const conta = await contaDoUsuario(req)
@@ -157,12 +137,10 @@ rotasContas.patch('/contas/:id', async (req, res) => {
   }
 })
 
-// encerra a conta, o D do crud. n apaga a linha so marca encerrada_em pro extrato continuar existindo
 rotasContas.delete('/contas/:id', async (req, res) => {
   const conta = await contaDoUsuario(req)
   recusarEncerrada(conta)
 
-  // o saldo zero é conferido la no repositorio com a conta travada
   const encerrada = await encerrarConta(conta.id)
   res.json(encerrada)
 })

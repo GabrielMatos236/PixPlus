@@ -1,5 +1,3 @@
-// conta encerrada n pode receber dinheiro nem qnd chega junto com o DELETE
-// antes a conferencia era fora da transação e o dinheiro entrava numa conta ja encerrada
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -9,7 +7,6 @@ import { app, pool, limparBanco, novoUsuario } from './apoio.js'
 let servidor
 let url
 
-// servidor ouvindo numa porta de vdd pras chamadas chegarem juntas no banco
 before(async () => {
   servidor = app.listen(0)
   await new Promise((resolve) => servidor.once('listening', resolve))
@@ -65,8 +62,6 @@ test('depósito junto com o DELETE: nunca sobra dinheiro em conta encerrada', as
     ])
 
     const { encerrada_em, saldo } = await estado(conta)
-    // ou o deposito entrou antes e o DELETE recusou, ou o DELETE ganhou e o deposito foi recusado
-    // encerrada com saldo nunca
     assert.ok(!(encerrada_em && saldo !== 0), `rodada ${rodada}: encerrada com saldo ${saldo}`)
   }
 })
@@ -135,12 +130,11 @@ test('repetir um Pix já lançado continua devolvendo o resultado, mesmo com a c
   const primeira = await request(app).post('/interno/movimentacoes').send(corpo)
   assert.equal(primeira.status, 201)
 
-  // o dono tira o dinheiro, debito direto no banco so pra zerar, e encerra
   await pool.query("INSERT INTO lancamento (conta_id, tipo, valor) VALUES ($1, 'debito', 500)", [destino])
   await pool.query('UPDATE conta SET encerrada_em = NOW() WHERE id = $1', [destino])
 
   const repetida = await request(app).post('/interno/movimentacoes').send(corpo)
   assert.equal(repetida.status, 201)
   assert.equal(repetida.body.saldo_origem, 9500)
-  assert.equal((await estado(destino)).saldo, 0) // não lançou de novo
+  assert.equal((await estado(destino)).saldo, 0)
 })

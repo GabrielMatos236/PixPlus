@@ -1,6 +1,3 @@
-// teste de concorrencia, a famosa race condition. 50 pix de R$10 juntos numa conta com R$100
-// so 10 podem passar e o saldo termina em zero, nunca negativo
-// esse importa o app direto sem a trava do apoio.js
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -20,7 +17,6 @@ describe('50 saques simultâneos de R$10 numa conta com R$100', () => {
     await pool.query('DELETE FROM lancamento')
     await pool.query('DELETE FROM conta')
 
-    // cria a conta de origem
     const { rows: [origem] } = await pool.query(
       `INSERT INTO conta (usuario_id, chave_pix)
        VALUES ($1, $2) RETURNING id`,
@@ -28,7 +24,6 @@ describe('50 saques simultâneos de R$10 numa conta com R$100', () => {
     )
     contaOrigem = origem.id
 
-    // cria a conta de destino
     const { rows: [destino] } = await pool.query(
       `INSERT INTO conta (usuario_id, chave_pix)
        VALUES ($1, $2) RETURNING id`,
@@ -36,7 +31,6 @@ describe('50 saques simultâneos de R$10 numa conta com R$100', () => {
     )
     contaDestino = destino.id
 
-    // deposita R$ 100 na origem -> 10000 centavos
     await pool.query(
       `INSERT INTO lancamento (conta_id, tipo, valor)
        VALUES ($1, 'credito', $2)`,
@@ -51,7 +45,6 @@ describe('50 saques simultâneos de R$10 numa conta com R$100', () => {
   })
 
   it('exatamente 10 passam e 40 recusam', async () => {
-    // dispara 50 saques de R$ 10 td junto com Promise.all
     const promessas = Array.from({ length: 50 }, (_, i) =>
       request(app)
         .post('/interno/movimentacoes')
@@ -71,7 +64,6 @@ describe('50 saques simultâneos de R$10 numa conta com R$100', () => {
     assert.equal(sucesso.length, 10, `esperava 10 sucessos, veio ${sucesso.length}`)
     assert.equal(recusado.length, 40, `esperava 40 recusas, veio ${recusado.length}`)
 
-    // o saldo tem q ser 0, se o lock n funcionasse ia ficar negativo
     const { rows: [{ saldo }] } = await pool.query(
       `SELECT COALESCE(SUM(CASE WHEN tipo = 'credito' THEN valor ELSE -valor END), 0) AS saldo
        FROM lancamento WHERE conta_id = $1`,

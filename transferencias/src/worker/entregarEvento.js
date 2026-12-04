@@ -1,7 +1,5 @@
-// manda UM evento da outbox pro notificacoes por http
-// se der erro joga exceção e o processarLote decide se tenta de novo
 export async function entregarEvento(evento, urlNotificacoes) {
-  const baseUrl = urlNotificacoes.replace(/\/+$/, '') // tira a barra do fim pra n ficar //
+  const baseUrl = urlNotificacoes.replace(/\/+$/, '')
 
   const resposta = await fetch(`${baseUrl}/interno/eventos`, {
     method: 'POST',
@@ -13,7 +11,7 @@ export async function entregarEvento(evento, urlNotificacoes) {
       tipo: evento.tipo,
       dados: evento.dados,
     }),
-    signal: AbortSignal.timeout(5000), // desiste se n responder em 5s
+    signal: AbortSignal.timeout(5000),
   })
 
   const status = resposta.status
@@ -23,8 +21,6 @@ export async function entregarEvento(evento, urlNotificacoes) {
 
   if (!entregue) {
     const erro = new Error(`Notificações respondeu HTTP ${status}`)
-    // 4xx -> o notificacoes RECUSOU o evento e repetir n resolve
-    // 5xx -> ta fora do ar entao espera ele voltar. erro de rede nem chega aqui pq o fetch ja joga antes
     erro.recusado = status >= 400 && status < 500
     throw erro
   }

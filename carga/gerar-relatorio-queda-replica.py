@@ -13,27 +13,22 @@ from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.lib import colors
 
 
-# pasta desse script e onde ficam os resultados da execução
 RAIZ = Path(__file__).resolve().parent
 SAIDA = RAIZ / 'resultados-queda-replica' / 'execucao-1'
 
 
-# o utf-8-sig ignora o BOM q o powershell poe no arquivo
 def ler(caminho):
     return json.loads(caminho.read_text(encoding='utf-8-sig'))
 
 
-# numero no jeito brasileiro, com virgula
 def numero(valor, casas=2):
     return f'{valor:.{casas}f}'.replace('.', ',')
 
 
-# data iso do log pra datetime, o replace é pq python antigo n entende o Z no fim
 def instante(valor):
     return datetime.fromisoformat(valor.replace('Z', '+00:00'))
 
 
-# grafico comparando a execução com queda e a normal com 4 replicas
 def desenhar(linhas):
     desenho = Drawing(1100, 590)
     azul = colors.HexColor('#19354A')
@@ -98,8 +93,6 @@ def desenhar(linhas):
             pagina.close()
 
 
-# junta os arquivos da execução e gera o relatorio
-# antes confere se a queda e a volta da replica aconteceram msm, senao n vale
 def main():
     meta = ler(SAIDA / 'metadados.json')
     auditoria = ler(SAIDA / 'auditoria.json')

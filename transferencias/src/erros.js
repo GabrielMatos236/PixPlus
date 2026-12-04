@@ -1,5 +1,3 @@
-// aqui estão os erros "esperados", algo q o cliente fez errado ou a gente fez kkkkk
-// O Código HTTP vai junto e os detalhes do corpo também
 export class ErroHttp extends Error {
   constructor(status, mensagem, detalhes) {
     super(mensagem)
@@ -8,8 +6,6 @@ export class ErroHttp extends Error {
   }
 }
 
-// aqui é um middleware de tratamento dos erros. Ele é ativado quando outra função chama next(erro) ou
-// lança um erro. Daí ele vai decidir se é um erro de verdade ou um erro do nosso código.
 export function tratarErros(erro, req, res, next) {
   if (erro instanceof ErroHttp) {
     const corpo = { erro: erro.message }
@@ -17,17 +13,14 @@ export function tratarErros(erro, req, res, next) {
     return res.status(erro.status).json(corpo)
   }
 
-  // aqui é tratamento de erro do json. ou seja, não é nosso.
   if (erro.type === 'entity.parse.failed') {
     return res.status(400).json({ erro: 'corpo da requisição não é um JSON válido' })
   }
 
-  // aqui é tratamento de erro do path. ou seja, tmabém não é nosso.
   if (erro instanceof URIError) {
     return res.status(400).json({ erro: 'caminho inválido' })
   }
 
-  // aqui o problema é nosso mesmo.
   console.error('[transferencias] erro inesperado:', erro)
   res.status(500).json({ erro: 'erro interno' })
 }

@@ -1,6 +1,3 @@
--- auditoria do teste de carga, roda no banco do contas pelo psql
--- todo pix tem q ter 1 debito e 1 credito, se n tiver é dinheiro duplicado ou sumido
--- so olha as contas do lote do seed
 WITH contagem AS (
   SELECT l.transferencia_id,
          count(*) FILTER (WHERE l.tipo = 'debito') AS debitos,

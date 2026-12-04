@@ -1,7 +1,3 @@
-// seed -> enche o sistema com usuarios de teste antes dos testes de carga
-// roda com node e n k6. uso -> node seed.mjs QUANTIDADE DEPOSITO_EM_CENTAVOS
-// cada usuario cadastra, loga, cria conta e recebe deposito, td pela api de vdd
-// no fim salva num json q os scripts do k6 leem
 import { writeFile } from 'node:fs/promises'
 
 const baseUrl = (process.env.BASE_URL || 'http://localhost')
@@ -43,7 +39,6 @@ function gerarCpf(numero) {
   return digitos.join('')
 }
 
-// faz um POST na api e para tudo se o status n for o esperado
 async function chamarApi(caminho, corpo, statusEsperado, token) {
   const headers = { 'Content-Type': 'application/json' }
 
@@ -67,13 +62,11 @@ async function chamarApi(caminho, corpo, statusEsperado, token) {
   return resposta.json()
 }
 
-// o lote entra no e-mail e no nome do arquivo pra da pra rodar varias vezes sem repetir
 const lote = Date.now()
 const nomeArquivo = `usuarios-seed-${lote}.json`
 const arquivo = new URL(`./${nomeArquivo}`, import.meta.url)
 const usuarios = []
 
-// grava a lista no json de tempos em tempos e no final
 async function salvarUsuarios() {
   await writeFile(
     arquivo,
@@ -125,7 +118,6 @@ try {
       token: login.token,
     })
 
-    // salva a cada 100, se quebrar no meio n perde o q ja foi
     if ((indice + 1) % 100 === 0 || indice + 1 === quantidade) {
       await salvarUsuarios()
 
@@ -135,7 +127,7 @@ try {
     }
   }
 } finally {
-  await salvarUsuarios() // salva msm se der erro
+  await salvarUsuarios()
 }
 
 console.log(`Seed concluído: ${usuarios.length} usuários com conta e depósito.`)

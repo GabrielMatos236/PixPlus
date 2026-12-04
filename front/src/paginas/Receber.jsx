@@ -10,12 +10,9 @@ import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 import CampoValor from '../componentes/CampoValor'
 
-// receber pix, mostra o qr code e o copia e cola com a chave e o valor se tiver
-// quem paga cola na tela de pix e ja preenche sozinho
-// aqui tb tem o deposito de teste, unico jeito de entrar dinheiro pq a gente n é banco de vdd kkkk
 export default function Receber() {
   const { usuario, conta, semConta, carregando, erro: erroSessao, sair } = useSessao()
-  const [centavos, setCentavos] = useState(0) // 0 é sem valor e quem paga escolhe
+  const [centavos, setCentavos] = useState(0)
   const [copiado, setCopiado] = useState(false)
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
@@ -28,7 +25,6 @@ export default function Receber() {
   if (erroSessao) return <p role="alert">{erroSessao}</p>
   if (semConta) return <Navigate to="/" replace />
 
-  // gera de novo a cada render, entao muda na hora q digita o valor
   const codigo = gerarCodigoPix({ chave: conta.chave_pix, nome: usuario?.nome, centavos })
 
   async function copiarCodigo() {
@@ -38,31 +34,26 @@ export default function Receber() {
     if (!ok) setErro('Não foi possível copiar o código')
   }
 
-    // compartilhar abre a lista de apps no celular, se o navegador n tiver so copia
   async function compartilhar() {
     setErro('')
     if (navigator.share) {
       try {
         await navigator.share({ title: 'Código Pix', text: codigo })
-      } catch {
-        // fechou a janela de compartilhar, nada pra fazer
-      }
+      } catch {}
       return
     }
-    // sem navigator.share o copiar ja mostra "codigo copiado"
     await copiarCodigo()
   }
 
   async function depositar(e) {
     e.preventDefault()
-    if (depositando) return // evita deposito duplo no clique duplo
+    if (depositando) return
     setErro('')
     setAviso('')
     if (!centavosDeposito) return setErro('Informe o valor')
     setDepositando(true)
     try {
       await chamar(`/contas/${conta.id}/depositos`, { metodo: 'POST', corpo: { valor: centavosDeposito } })
-      // busca o saldo novo pra mostrar na msg
       const { saldo } = await chamar(`/contas/${conta.id}/saldo`)
       setCentavosDeposito(0)
       setDepositoAberto(false)
@@ -85,7 +76,6 @@ export default function Receber() {
         <label htmlFor="valor-receber">Valor (opcional)</label>
         <div className="campo-com-prefixo">
           <span>R$</span>
-          {/* mudou o valor e o codigo copiado n vale mais, por isso o setCopiado(false) */}
           <CampoValor id="valor-receber" placeholder="0,00"
             centavos={centavos} onChange={(c) => { setCentavos(c); setCopiado(false) }} />
         </div>
@@ -93,7 +83,6 @@ export default function Receber() {
 
       <div className="moldura-qr">
         <div className="fundo-qr">
-          {/* o qr code é o msm texto do copia e cola desenhado, level M é correção de erro media */}
           <QRCodeSVG value={codigo} size={176} bgColor="#F4EFE6" fgColor="#1A1206" level="M"
             title={`QR Code do Pix para ${conta.chave_pix}`} />
         </div>

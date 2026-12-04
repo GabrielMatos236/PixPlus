@@ -9,7 +9,6 @@ import {
   rotasEventos,
 } from './notificacoes/rotas.js'
 
-// monta o app sem abrir porta pros testes usarem o msm app sem subir servidor
 export function criarApp() {
   const app = express()
 
@@ -20,10 +19,8 @@ export function criarApp() {
     optionsSuccessStatus: 200,
   }))
 
-  // le o corpo em json, aqui o limite é 100kb e nos outros 10kb
   app.use(express.json({ limit: '100kb' }))
 
-  // rota de saude, se o banco cair responde 503 ao invés de 500
   app.get('/notificacoes/saude', async (req, res) => {
     try {
       await pool.query('SELECT 1')
@@ -44,8 +41,6 @@ export function criarApp() {
 
   const validarToken = criarValidarToken(config.JWT_SECRET)
 
-  // as rotas do usuario passam pelo validarToken e as /interno sao so pro worker do transferencias
-  // o nginx n deixa /interno chegar de fora
   app.use('/notificacoes', validarToken, rotasNotificacoes)
   app.use('/interno/eventos', rotasEventos)
 
@@ -53,7 +48,7 @@ export function criarApp() {
     res.status(404).json({ erro: 'rota não encontrada' })
   })
 
-  app.use(tratarErros) // sempre por ultimo senao n pega os erros das rotas
+  app.use(tratarErros)
 
   return app
 }

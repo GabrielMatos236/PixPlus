@@ -1,5 +1,3 @@
-// extrato com a chave da outra conta e filtro por tipo, e o resumo de entradas e saidas
-// é oq as telas inicio e extrato usam
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -18,7 +16,6 @@ async function novaConta(chave) {
   return { ...usuario, contaId: conta.id }
 }
 
-// lancamento direto no banco, o "atras" joga a data pro passado tipo '2 months'
 async function lancar(contaId, tipo, valor, { atras = '0 seconds' } = {}) {
   await pool.query(
     `INSERT INTO lancamento (conta_id, tipo, valor, criado_em)
@@ -44,12 +41,10 @@ function verResumo(usuario) {
   return request(app).get(`/contas/${usuario.contaId}/resumo`).set('Authorization', usuario.autorizacao)
 }
 
-// --- extrato, contraparte
-
 test('extrato traz a chave Pix da outra conta em cada Pix, e null no depósito', async () => {
   const ana = await novaConta('ana@zync')
   const bia = await novaConta('bia@zync')
-  await lancar(ana.contaId, 'credito', 10000) // depósito
+  await lancar(ana.contaId, 'credito', 10000)
   assert.equal((await pix(ana, bia, 2500)).status, 201)
 
   const daAna = (await extrato(ana)).body.lancamentos
@@ -73,8 +68,6 @@ test('contraparte é a chave ATUAL da outra conta (trocou a chave, o extrato mos
   const [pixDaAna] = (await extrato(ana)).body.lancamentos
   assert.equal(pixDaAna.contraparte, 'bia.nova@zync')
 })
-
-// --- extrato, filtro por tipo
 
 test('filtro tipo=credito e tipo=debito, com total e páginas do filtro', async () => {
   const ana = await novaConta('ana@zync')
@@ -102,8 +95,6 @@ test('filtro com tipo inválido: 400', async () => {
   assert.equal(resposta.status, 400)
 })
 
-// --- resumo
-
 test('resumo: 6 meses (do mais antigo ao atual), sem movimento aparece com zero', async () => {
   const ana = await novaConta('ana@zync')
   const { status, body } = await verResumo(ana)
@@ -122,8 +113,8 @@ test('resumo: 6 meses (do mais antigo ao atual), sem movimento aparece com zero'
 test('resumo soma hoje e cada mês no lugar certo; mais de 6 meses atrás fica fora', async () => {
   const ana = await novaConta('ana@zync')
   const bia = await novaConta('bia@zync')
-  await lancar(ana.contaId, 'credito', 10000) // hoje
-  await pix(ana, bia, 2500) // hoje
+  await lancar(ana.contaId, 'credito', 10000)
+  await pix(ana, bia, 2500)
   await lancar(ana.contaId, 'credito', 7000, { atras: '2 months' })
   await lancar(ana.contaId, 'debito', 300, { atras: '2 months' })
   await lancar(ana.contaId, 'credito', 99999, { atras: '8 months' })
@@ -134,7 +125,7 @@ test('resumo soma hoje e cada mês no lugar certo; mais de 6 meses atrás fica f
   assert.deepEqual(body.meses.at(-1), { mes: body.meses.at(-1).mes, entradas: 10000, saidas: 2500 })
   assert.deepEqual([body.meses.at(-3).entradas, body.meses.at(-3).saidas], [7000, 300])
   const somaEntradas = body.meses.reduce((s, m) => s + m.entradas, 0)
-  assert.equal(somaEntradas, 17000) // o de 8 meses atrás não entra
+  assert.equal(somaEntradas, 17000)
 })
 
 test('resumo de conta de outra pessoa: 403; sem token: 401', async () => {

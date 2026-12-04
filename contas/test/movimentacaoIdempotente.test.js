@@ -1,4 +1,3 @@
-// testes da idempotencia do POST /interno/movimentacoes -> o msm pix 2x n debita 2x
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -10,8 +9,6 @@ let destino
 let servidor
 let url
 
-// servidor ouvindo de vdd pras chamadas chegarem juntas no banco
-// o supertest abre um servidor por requisição e acaba espaçando tudo
 before(async () => {
   servidor = app.listen(0)
   await new Promise((resolve) => servidor.once('listening', resolve))
@@ -48,7 +45,7 @@ function mover(transferenciaId, valor = 1000) {
 
 beforeEach(async () => {
   await limparBanco()
-  origem = await novaConta(10000) // R$ 100,00
+  origem = await novaConta(10000)
   destino = await novaConta(0)
 })
 
@@ -78,8 +75,6 @@ test('repetir a chamada com o mesmo transferencia_id não lança de novo', async
 })
 
 test('chamadas SIMULTÂNEAS com o mesmo transferencia_id: um débito só', async () => {
-  // é o transferencias tentando de novo dps de um timeout com a primeira ainda esperando o lock
-  // 20 rodadas de 5 chamadas juntas, cada rodada com id novo
   for (let rodada = 1; rodada <= 20; rodada++) {
     const id = randomUUID()
     const corpo = JSON.stringify({ transferencia_id: id, conta_origem: origem, conta_destino: destino, valor: 100 })

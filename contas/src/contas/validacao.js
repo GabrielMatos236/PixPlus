@@ -1,13 +1,8 @@
 import { z } from 'zod'
 import { ErroHttp } from '../erros.js'
 
-// maximo de um deposito, R$ 1.000.000,00 em centavos
-// a coluna é INTEGER e vai ate uns R$ 21 milhoes, sem limite estourava e virava 500
 export const DEPOSITO_MAXIMO = 100_000_000
 
-// chave pix sempre salva e buscada do msm jeito, sem espaço e minusculo
-// assim "Maria@Pix " e "maria@pix" sao a msm chave
-// o trim vem ANTES do min(1) senao "   " passava e virava ""
 export const chavePix = z
   .string({ error: 'chave_pix é obrigatória e deve ser texto' })
   .trim()
@@ -19,7 +14,6 @@ const corpoObjeto = { error: 'o corpo precisa ser um objeto JSON' }
 
 export const esquemaCriarConta = z.object({ chave_pix: chavePix }, corpoObjeto)
 
-// deposito sempre inteiro em centavos e positivo, n existe deposito negativo
 export const esquemaDeposito = z.object({
   valor: z
     .number({ error: 'valor é obrigatório e deve ser número' })
@@ -28,7 +22,6 @@ export const esquemaDeposito = z.object({
     .max(DEPOSITO_MAXIMO, 'valor máximo por depósito é R$ 1.000.000,00'),
 }, corpoObjeto)
 
-// corpo do POST /interno/movimentacoes q o transferencias manda, os ids sao uuid
 const idConta = (campo) => z
   .string({ error: `${campo} é obrigatória e deve ser texto` })
   .uuid(`${campo} deve ser um UUID`)
@@ -44,14 +37,11 @@ export const esquemaMovimentacao = z.object({
     .int('valor deve ser inteiro (centavos)')
     .positive('valor deve ser maior que zero')
     .max(DEPOSITO_MAXIMO, 'valor máximo por movimentação é R$ 1.000.000,00'),
-  // o refine olha mais de um campo junto, aqui n deixa mandar pix pra si mesmo
 }, corpoObjeto).refine((dados) => dados.conta_origem !== dados.conta_destino, {
   path: ['conta_destino'],
   message: 'conta_destino deve ser diferente de conta_origem',
 })
 
-// paginação do extrato, vem da query string como texto por isso o coerce
-// maximo 100 pra ninguem pedir o extrato inteiro de uma vez
 export const esquemaPaginacao = z.object({
   pagina: z.coerce
     .number({ error: 'pagina deve ser número' })
@@ -66,13 +56,10 @@ export const esquemaPaginacao = z.object({
     .default(20),
 })
 
-// extrato -> paginação e filtro por tipo, as abas entradas e saidas do app
 export const esquemaExtrato = esquemaPaginacao.extend({
   tipo: z.enum(['credito', 'debito'], { error: "tipo deve ser 'credito' ou 'debito'" }).optional(),
 })
 
-// busca interna, tem q vir so um dos dois, chave ou usuario_id
-// o !== entre dois booleanos funciona tipo xor
 export const esquemaBuscaInterna = z
   .object({
     chave: chavePix.optional(),
@@ -82,9 +69,7 @@ export const esquemaBuscaInterna = z
     error: 'informe chave ou usuario_id (só um dos dois)',
   })
 
-// roda o esquema, se der problema junta td numa lista e joga 400
 export function validar(esquema, dados) {
-  // no express 5 sem corpo o req.body chega undefined, por isso o ?? {}
   const resultado = esquema.safeParse(dados ?? {})
   if (resultado.success) return resultado.data
 
@@ -96,7 +81,6 @@ export function validar(esquema, dados) {
   throw new ErroHttp(400, 'dados inválidos', detalhes)
 }
 
-// PATCH da conta, por enquanto so troca a chave pix
 export const esquemaAtualizarChave = z.object({
   chave_pix: chavePix,
 }, corpoObjeto)

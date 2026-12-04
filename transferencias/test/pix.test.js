@@ -1,4 +1,3 @@
-// testes do POST /transferencias q é o pix e do GET /transferencias/:id
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -6,14 +5,12 @@ import request from 'supertest'
 import jwt from 'jsonwebtoken'
 import { criarContasFalso } from './contasFalso.js'
 
-// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// o contas falso sobe primeiro pq o config.js le o CONTAS_URL na hora do import
 const contas = await criarContasFalso()
 process.env.CONTAS_URL = contas.url
 
@@ -23,7 +20,6 @@ const { config } = await import('../src/config.js')
 
 const app = criarApp()
 
-// usuario logado igual o auth faria, token com o id no "sub"
 function autorizacao(conta) {
   const token = jwt.sign({ sub: conta.usuario_id }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' })
   return `Bearer ${token}`
@@ -32,7 +28,6 @@ function autorizacao(conta) {
 let maria
 let joao
 
-// cada chamada é um pix novo com sua Idempotency-Key, as repetições tao no idempotencia.test.js
 function pix(corpo, quem = maria) {
   return request(app)
     .post('/transferencias')
@@ -58,7 +53,7 @@ before(async () => {
 beforeEach(async () => {
   await pool.query('TRUNCATE transferencia, outbox')
   contas.limpar()
-  maria = contas.adicionarConta('maria@pix', 10000) // R$ 100,00
+  maria = contas.adicionarConta('maria@pix', 10000)
   joao = contas.adicionarConta('joao@pix')
 })
 
@@ -66,8 +61,6 @@ after(async () => {
   await pool.end()
   await contas.fechar()
 })
-
-// --- post /transferencias, caminho feliz
 
 test('Pix concluído: 201, dinheiro movido e evento na outbox', async () => {
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 2500 })
@@ -113,8 +106,6 @@ test('a chave é normalizada como em Contas', async () => {
   assert.equal(resposta.status, 201)
   assert.equal(resposta.body.chave_destino, 'joao@pix')
 })
-
-// --- post /transferencias, recusas
 
 test('saldo insuficiente: 422, transferência gravada como falhou e sem evento', async () => {
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 10001 })
@@ -189,8 +180,6 @@ test('corpo inválido devolve 400 com o campo certo', async () => {
   }
   assert.deepEqual(contas.movimentacoes, [])
 })
-
-// --- get /transferencias/:id
 
 test('quem enviou consulta a transferência', async () => {
   const { body: criada } = await pix({ chave_destino: 'joao@pix', valor: 2500 })

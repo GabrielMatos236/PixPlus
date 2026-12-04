@@ -1,17 +1,14 @@
-// testes do GET /auth/eu e da validação do jwt _> token faltando, falso, vencido ou adulterado
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
 
-// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// so carrega o app, e conecta no banco dps de passar pela trava
 const { criarApp } = await import('../src/app.js')
 const { pool } = await import('../src/db.js')
 const { config } = await import('../src/config.js')
@@ -24,7 +21,6 @@ before(async () => {
   await pool.query('SELECT 1')
 })
 
-// antes de cada teste limpa a tabela cadastra e faz login pra ter um token valido na mão
 beforeEach(async () => {
   await pool.query('TRUNCATE usuario')
   await request(app).post('/auth/cadastro').send(usuario)
@@ -34,7 +30,6 @@ beforeEach(async () => {
   token = login.body.token
 })
 
-// fecha o pool no final senao o node fica preso esperando e o teste nunca termina
 after(async () => {
   await pool.end()
 })
@@ -70,7 +65,6 @@ test('token assinado com outro segredo devolve 401', async () => {
   assert.equal(resposta.body.erro, 'token inválido')
 })
 
-// pega um token valido e troca so o meio ai a assinatura antiga n bate mais
 test('token adulterado (conteúdo trocado, assinatura antiga) devolve 401', async () => {
   const [cabecalho, , assinatura] = token.split('.')
   const conteudoFalso = Buffer.from(JSON.stringify({ sub: 'id-de-outra-pessoa' })).toString('base64url')
@@ -80,7 +74,6 @@ test('token adulterado (conteúdo trocado, assinatura antiga) devolve 401', asyn
   assert.equal(resposta.status, 401)
 })
 
-// token sem assinatura nenhuma. se o validarToken n fixasse o HS256 isso podia passar
 test('token sem assinatura (alg: none) devolve 401', async () => {
   const cabecalho = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')
   const conteudo = Buffer.from(JSON.stringify({ sub: 'qualquer-id' })).toString('base64url')
@@ -89,7 +82,6 @@ test('token sem assinatura (alg: none) devolve 401', async () => {
   assert.equal(resposta.status, 401)
 })
 
-// cria na mão um token q venceu 60s atras
 test('token vencido devolve 401 com a mensagem certa', async () => {
   const { rows } = await pool.query('SELECT id FROM usuario')
   const vencido = jwt.sign({ sub: rows[0].id, exp: Math.floor(Date.now() / 1000) - 60 }, config.JWT_SECRET)

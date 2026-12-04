@@ -1,13 +1,8 @@
-// worker da outbox, oq acontece com o evento qnd a entrega falha
-// com o notificacoes fora o pix continua e qnd ele volta TODOS os avisos chegam
-// entao queda nunca tira o evento de pendente, so RECUSADO vira erro na 10a falha
-// antes o notificacoes fora por uns 8 min fazia os avisos sumirem
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import express from 'express'
 
-// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
@@ -17,13 +12,11 @@ if (!nomeBanco.endsWith('_test')) {
 const { pool } = await import('../src/db.js')
 const { processarLote } = await import('../src/worker/processarLote.js')
 
-// simulação do notificacoes, responde o status q o teste mandar
 let statusResposta = 201
 const recebidos = []
 let servidor
 let urlNotificacoes
 
-// porta q ninguem escuta, finge o notificacoes desligado
 let urlDesligado
 
 before(async () => {
@@ -37,7 +30,6 @@ before(async () => {
   await new Promise((resolve) => servidor.once('listening', resolve))
   urlNotificacoes = `http://127.0.0.1:${servidor.address().port}`
 
-  // abre e fecha um servidor so pra pegar uma porta livre vazia
   const temporario = express().listen(0)
   await new Promise((resolve) => temporario.once('listening', resolve))
   urlDesligado = `http://127.0.0.1:${temporario.address().port}`
@@ -74,7 +66,6 @@ async function evento(id) {
   return linha
 }
 
-// deixa o evento disponivel agora, como se a espera ja tivesse passado
 async function liberar(id) {
   await pool.query('UPDATE outbox SET disponivel_em = now() WHERE id = $1', [id])
 }
@@ -125,8 +116,8 @@ test('evento recusado antes da 10ª falha: ainda pendente', async () => {
 })
 
 test('a espera dobra a cada falha, mas nunca passa de 60 s', async () => {
-  const curto = await novoEvento(2) // 2^2 = 4 s
-  const longo = await novoEvento(30) // 2^30 s seriam 34 anos
+  const curto = await novoEvento(2)
+  const longo = await novoEvento(30)
   await processarLote(urlDesligado)
 
   const esperaCurta = (await evento(curto)).espera
@@ -146,7 +137,7 @@ test('queda longa: 20 falhas seguidas e, quando Notificações volta, o aviso ch
   assert.equal((await evento(id)).tentativas, 20)
 
   await processarLote(urlNotificacoes)
-  await processarLote(urlNotificacoes) // segunda rodada não entrega de novo
+  await processarLote(urlNotificacoes)
 
   assert.equal((await evento(id)).status, 'processado')
   assert.deepEqual(recebidos, [id])

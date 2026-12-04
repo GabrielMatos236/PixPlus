@@ -6,8 +6,6 @@ import { reais } from '../formatar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 
-// encerrar conta, o D do crud. so com saldo zero
-// e em dois passos, o primeiro clique so pede confirmação
 export default function EncerrarConta() {
   const navegar = useNavigate()
   const { conta, semConta, carregando, erro: erroSessao, sair } = useSessao()
@@ -16,7 +14,6 @@ export default function EncerrarConta() {
   const [encerrando, setEncerrando] = useState(false)
   const [erro, setErro] = useState('')
 
-  // busca o saldo pq o botao so libera zerado
   useEffect(() => {
     if (!conta) return
     chamar(`/contas/${conta.id}/saldo`)
@@ -34,12 +31,9 @@ export default function EncerrarConta() {
     setEncerrando(true)
     try {
       await chamar(`/contas/${conta.id}`, { metodo: 'DELETE' })
-      // sem conta o inicio mostra o criar chave pix, da pra abrir outra
       navegar('/', { replace: true })
     } catch (err) {
       if (err.status === 401) return sair()
-      // 422 -> entrou dinheiro dps q a tela abriu, o back confere de novo
-      // daí mostra o erro e atualiza o saldo
       setErro(err.message)
       setConfirmando(false)
       const s = await chamar(`/contas/${conta.id}/saldo`).catch(() => null)
@@ -58,7 +52,6 @@ export default function EncerrarConta() {
       <p className="subtitulo">Conta com a chave <strong>{conta.chave_pix}</strong></p>
 
       <ul className="lista-regras">
-        {/* o extrato continua no banco pq é soft delete, so para de mexer com pix */}
         <li><Icone nome="lista" tamanho={18} />A conta não poderá enviar nem receber Pix</li>
         <li><Icone nome="chave" tamanho={18} />A chave Pix será liberada</li>
         <li><Icone nome="mais" tamanho={18} />Você poderá abrir uma nova conta depois</li>
@@ -75,7 +68,6 @@ export default function EncerrarConta() {
       {erro && <p role="alert" className="margem-topo">{erro}</p>}
       <div className="espaco" />
 
-      {/* primeiro clique so confirma, o DELETE vai no segundo */}
       {!confirmando ? (
         <button type="button" className="botao-perigo" disabled={!zerada} onClick={() => setConfirmando(true)}>
           Encerrar conta

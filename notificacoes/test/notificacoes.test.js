@@ -1,4 +1,3 @@
-// testes das rotas de notificação e do recebimento de evento, ate repetido
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -16,7 +15,6 @@ after(async () => {
   await pool.end()
 })
 
-// monta um evento igual o worker manda com os 6 campos do contrato
 function novoEvento(origem, destino) {
   return {
     id: randomUUID(),
@@ -32,7 +30,6 @@ function novoEvento(origem, destino) {
   }
 }
 
-// manda o evento pra rota interna igual o worker
 async function enviarEvento(evento) {
   const resposta = await request(app)
     .post('/interno/eventos')
@@ -94,7 +91,6 @@ test('outro usuário recebe 404 e não altera o aviso', async () => {
   assert.equal(leitura.body.lida, true)
 })
 
-// o worker pode mandar o msm evento 2x num timeout, tem q continuar 1 aviso pra cada
 test('evento repetido mantém um aviso para cada usuário', async () => {
   const origem = novoUsuario()
   const destino = novoUsuario()
@@ -230,7 +226,6 @@ test('exclusão de id inválido ou inexistente retorna 404', async () => {
     assert.equal(resposta.status, 404)
   }
 })
-// --- token com sub q n é uuid -> 401 e n 500
 
 test('token assinado com o nosso segredo, mas sub que não é UUID: 401 em todas as rotas', async () => {
   const token = jwt.sign({ sub: 'nao-sou-uuid' }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' })

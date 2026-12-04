@@ -1,10 +1,8 @@
 import { z } from 'zod'
 
-// le e confere as variaveis de ambiente uma vez so qnd o servico sobe e se não tiver certo nem sobe
 const esquema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000), // coerce pq toda env chega como texto
-  // o msm segredo do auth pra conferir se o jwt é de vdd
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   JWT_SECRET: z.string().min(32, 'precisa ter pelo menos 32 caracteres'),
   CORS_ORIGINS: z
     .string()
@@ -22,7 +20,7 @@ if (!resultado.success) {
     console.error(`  - ${problema.path.join('.')}: ${problema.message}`)
   }
 
-  process.exit(1) // aqui sai o erro e o motivo fica no log do docker
+  process.exit(1)
 }
 
 export const config = resultado.data

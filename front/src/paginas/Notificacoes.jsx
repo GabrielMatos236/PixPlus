@@ -5,8 +5,6 @@ import { diaRelativo, hora } from '../formatar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 
-// a notificação do back so tem o texto
-// entao o titulo e o icone sai procurando palavra com regex
 function tipoDoAviso(mensagem) {
   if (/recebeu/i.test(mensagem)) return { titulo: 'Pix recebido', icone: 'receber' }
   if (/enviou/i.test(mensagem)) return { titulo: 'Pix enviado', icone: 'enviar' }
@@ -29,7 +27,6 @@ export default function Notificacoes() {
     }
   }, [sair])
 
-  // aviso novo chega a qualquer hora entao confere a cada 10s
   useEffect(() => {
     async function primeiraCarga() {
       await carregar()
@@ -39,12 +36,10 @@ export default function Notificacoes() {
     return () => clearInterval(timer)
   }, [carregar])
 
-  // clicou marca como lido, se ja ta lido nem chama a api
   async function marcarLida(aviso) {
     if (aviso.lida) return
     try {
       const nova = await chamar(`/notificacoes/${aviso.id}`, { metodo: 'PATCH', corpo: { lida: true } })
-      // troca so o q mudou com oq o back devolveu
       setAvisos((lista) => lista.map((a) => (a.id === nova.id ? nova : a)))
     } catch (err) {
       if (err.status === 401) sair()
@@ -52,7 +47,6 @@ export default function Notificacoes() {
     }
   }
 
-  // n tem rota de marcar todas, entao vai um PATCH por aviso em paralelo
   async function marcarTodas() {
     setMarcando(true)
     await Promise.all(avisos.filter((a) => !a.lida).map(marcarLida))

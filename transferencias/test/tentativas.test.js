@@ -1,4 +1,3 @@
-// testes do retry, o contas falha umas vezes e o transferencias tenta de novo
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -6,14 +5,12 @@ import request from 'supertest'
 import jwt from 'jsonwebtoken'
 import { criarContasFalso } from './contasFalso.js'
 
-// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// o contas falso sobe primeiro pq o config.js le o CONTAS_URL na hora do import
 const contas = await criarContasFalso()
 process.env.CONTAS_URL = contas.url
 
@@ -61,7 +58,7 @@ after(async () => {
 })
 
 test('a busca de conta falha 2 vezes e responde na 3ª: o Pix conclui', async () => {
-  contas.estado.falharProximas = 2 // as 2 primeiras chamadas a Contas tomam 503
+  contas.estado.falharProximas = 2
 
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 100 })
 
@@ -77,7 +74,7 @@ test('a movimentação falha 2 vezes e passa na 3ª: o Pix conclui com um débit
 
   assert.equal(resposta.status, 201)
   assert.equal(resposta.body.status, 'concluida')
-  assert.equal(contas.movimentacoes.length, 1) // as 2 recusadas nem chegaram a mover
+  assert.equal(contas.movimentacoes.length, 1)
   assert.equal(maria.saldo, 9900)
 })
 
@@ -97,7 +94,7 @@ test('Contas moveu o dinheiro mas passou dos 2 s: a nova tentativa só confirma,
   contas.estado.depoisDeMovimentar = async () => {
     if (primeira) {
       primeira = false
-      await new Promise((resolve) => setTimeout(resolve, 2300)) // passa do tempo limite
+      await new Promise((resolve) => setTimeout(resolve, 2300))
     }
   }
 
@@ -105,15 +102,12 @@ test('Contas moveu o dinheiro mas passou dos 2 s: a nova tentativa só confirma,
 
   assert.equal(resposta.status, 201)
   assert.equal(resposta.body.status, 'concluida')
-  assert.equal(maria.saldo, 7500) // debitado uma vez só
+  assert.equal(maria.saldo, 7500)
   assert.equal(joao.saldo, 2500)
-  assert.equal(contas.movimentacoes.length, 2) // a original e a repetição
+  assert.equal(contas.movimentacoes.length, 2)
 })
 
 test('Contas move o dinheiro mas demora nas 3 tentativas: 202 pendente, não 503 (o Pix existe)', async () => {
-  // o caso da queda de replica, o contas sob carga faz o trabalho mas responde tarde
-  // antes o cliente via 503 com o dinheiro ja debitado, agora ve pix em processamento e a rotina conclui
-  // toda chamada demora 2,3s, a 1a move o dinheiro e as outras so confirmam
   contas.estado.aoMovimentar = () => new Promise((resolve) => setTimeout(resolve, 2300))
 
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 2500 })
@@ -121,6 +115,6 @@ test('Contas move o dinheiro mas demora nas 3 tentativas: 202 pendente, não 503
   assert.equal(resposta.status, 202)
   assert.equal(resposta.body.status, 'pendente')
   assert.deepEqual(await statusGravados(), ['pendente'])
-  await new Promise((resolve) => setTimeout(resolve, 500)) // a 3ª chamada termina em Contas
-  assert.equal(maria.saldo, 7500) // debitado uma vez só, apesar das 3 tentativas
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  assert.equal(maria.saldo, 7500)
 })

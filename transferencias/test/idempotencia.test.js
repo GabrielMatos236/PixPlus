@@ -1,4 +1,3 @@
-// testes da Idempotency-Key, o msm pix varias vezes so debita uma
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -6,14 +5,12 @@ import request from 'supertest'
 import jwt from 'jsonwebtoken'
 import { criarContasFalso } from './contasFalso.js'
 
-// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// o contas falso sobe primeiro pq o config.js le o CONTAS_URL na hora do import
 const contas = await criarContasFalso()
 process.env.CONTAS_URL = contas.url
 
@@ -55,7 +52,7 @@ before(async () => {
 beforeEach(async () => {
   await pool.query('TRUNCATE transferencia, outbox')
   contas.limpar()
-  maria = contas.adicionarConta('maria@pix', 10000) // R$ 100,00
+  maria = contas.adicionarConta('maria@pix', 10000)
   joao = contas.adicionarConta('joao@pix')
   ana = contas.adicionarConta('ana@pix', 10000)
 })
@@ -64,8 +61,6 @@ after(async () => {
   await pool.end()
   await contas.fechar()
 })
-
-// --- o cabeçalho
 
 test('sem Idempotency-Key: 400, nada gravado e Contas nem é chamado', async () => {
   const resposta = await pix({ chave_destino: 'joao@pix', valor: 100 })
@@ -84,8 +79,6 @@ test('Idempotency-Key que não é UUID: 400', async () => {
   assert.deepEqual(await transferenciasGravadas(), [])
 })
 
-// --- repetição do msm pix
-
 test('o mesmo Pix 3 vezes com a mesma chave: um débito só e a mesma transferência', async () => {
   const chave = randomUUID()
   const corpo = { chave_destino: 'joao@pix', valor: 2500 }
@@ -102,7 +95,7 @@ test('o mesmo Pix 3 vezes com a mesma chave: um débito só e a mesma transferê
   assert.equal(maria.saldo, 7500)
   assert.equal(joao.saldo, 2500)
   assert.equal((await transferenciasGravadas()).length, 1)
-  assert.equal(await quantosEventos(), 1) // um aviso só
+  assert.equal(await quantosEventos(), 1)
 })
 
 test('a chave em maiúsculas é a mesma chave', async () => {
@@ -141,7 +134,7 @@ test('repetir um Pix concluído funciona mesmo com Contas fora do ar', async () 
 
 test('repetir um Pix que falhou devolve o mesmo 422 e não chama Contas de novo', async () => {
   const chave = randomUUID()
-  const corpo = { chave_destino: 'joao@pix', valor: 999999 } // mais do que a Maria tem
+  const corpo = { chave_destino: 'joao@pix', valor: 999999 }
 
   const primeira = await pix(corpo, chave)
   const repeticao = await pix(corpo, chave)
@@ -164,9 +157,9 @@ test('repetir um Pix que ficou pendente: 202 com a transferência, sem mexer no 
 
   assert.equal(primeira.status, 202)
   assert.equal(repeticao.status, 202)
-  assert.equal(repeticao.body.id, primeira.body.id) // o mesmo Pix, não um novo
+  assert.equal(repeticao.body.id, primeira.body.id)
   assert.equal(repeticao.body.status, 'pendente')
-  assert.deepEqual(contas.movimentacoes, []) // a rotina de pendentes é quem termina esse
+  assert.deepEqual(contas.movimentacoes, [])
   assert.equal(maria.saldo, 10000)
 })
 
@@ -198,10 +191,7 @@ test('a mesma chave usada por duas pessoas são dois Pix diferentes', async () =
   assert.equal(contas.movimentacoes.length, 2)
 })
 
-// --- msm chave ao msm tempo
-
 test('5 pedidos simultâneos com a mesma chave: um débito só', async () => {
-  // segura as respostas do contas pros 5 passarem pela busca antes de alguem gravar, daí 4 batem no UNIQUE
   contas.estado.atrasoMs = 100
   const chave = randomUUID()
   const corpo = { chave_destino: 'joao@pix', valor: 1000 }
@@ -209,8 +199,6 @@ test('5 pedidos simultâneos com a mesma chave: um débito só', async () => {
   const respostas = await Promise.all(Array.from({ length: 5 }, () => pix(corpo, chave)))
 
   const status = respostas.map((r) => r.status).sort()
-  // um termina com 201 e os outros 202 pendente ou 201 se ele ja tinha terminado
-  // nenhum 500 e nenhum segundo debito
   for (const s of status) assert.ok([201, 202].includes(s), `status ${s}`)
   assert.ok(status.includes(201))
   assert.equal(contas.movimentacoes.length, 1)
@@ -218,10 +206,7 @@ test('5 pedidos simultâneos com a mesma chave: um débito só', async () => {
   assert.equal((await transferenciasGravadas()).length, 1)
 })
 
-// --- alguem mexeu no status enquanto o contas trabalhava
-
 test('se a transferência já saiu de pendente, responde o que está gravado em vez de dar 500', async () => {
-  // finge a rotina concluindo enquanto esse pedido esperava o contas, daí o concluir() devolve null
   contas.estado.aoMovimentar = async ({ transferencia_id }) => {
     await pool.query("UPDATE transferencia SET status = 'concluida' WHERE id = $1", [transferencia_id])
   }
@@ -230,5 +215,5 @@ test('se a transferência já saiu de pendente, responde o que está gravado em 
 
   assert.equal(resposta.status, 201)
   assert.equal(resposta.body.status, 'concluida')
-  assert.equal(await quantosEventos(), 0) // quem concluiu é que grava o evento
+  assert.equal(await quantosEventos(), 0)
 })

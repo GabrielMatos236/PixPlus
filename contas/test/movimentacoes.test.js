@@ -1,4 +1,3 @@
-// testes do POST /interno/movimentacoes -> debito e credito de um pix
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -8,7 +7,6 @@ import { app, pool, novoUsuario, limparBanco } from './apoio.js'
 let maria
 let joao
 
-// cria usuario, conta e deposito inicial se pedir, td pela api
 async function novaConta(chavePix, deposito = 0) {
   const usuario = novoUsuario()
   const { body: conta } = await request(app)
@@ -43,15 +41,13 @@ function movimentar(campos = {}) {
 
 beforeEach(async () => {
   await limparBanco()
-  maria = await novaConta('maria@pix', 10000) // R$ 100,00
+  maria = await novaConta('maria@pix', 10000)
   joao = await novaConta('joao@pix')
 })
 
 after(async () => {
   await pool.end()
 })
-
-// --- caminho feliz
 
 test('movimenta, devolve 201 com o saldo novo da origem, sem token', async () => {
   const transferenciaId = randomUUID()
@@ -83,8 +79,6 @@ test('pode gastar o saldo inteiro, deixando zero', async () => {
   assert.equal(resposta.status, 201)
   assert.equal(resposta.body.saldo_origem, 0)
 })
-
-// --- recusas
 
 test('saldo insuficiente devolve 422 e não grava nada', async () => {
   const resposta = await movimentar({ valor: 10001 })

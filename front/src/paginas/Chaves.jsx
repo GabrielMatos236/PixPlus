@@ -7,8 +7,6 @@ import { copiar } from '../copiar'
 import Voltar from '../componentes/Voltar'
 import Icone from '../componentes/Icone'
 
-// minhas chaves, mostra, copia e TROCA a chave da conta
-// cada conta tem so uma chave entao o "cadastrar nova chave" do design virou "trocar chave"
 export default function Chaves() {
   const { conta, setConta, semConta, carregando, erro: erroSessao, sair } = useSessao()
   const [copiada, setCopiada] = useState(false)
@@ -30,21 +28,20 @@ export default function Chaves() {
 
   async function trocar(e) {
     e.preventDefault()
-    if (salvando) return // trava o clique duplo
+    if (salvando) return
     setErro('')
     setAviso('')
     setSalvando(true)
     try {
-      // PATCH pq so muda um campo e n a conta inteira
       const atualizada = await chamar(`/contas/${conta.id}`, { metodo: 'PATCH', corpo: { chave_pix: novaChave } })
-      setConta(atualizada) // atualiza a sessao com oq o back devolveu
+      setConta(atualizada)
       setNovaChave('')
       setTrocandoAberto(false)
       setCopiada(false)
       setAviso('Chave Pix alterada')
     } catch (err) {
       if (err.status === 401) sair()
-      else setErro(err.message) // 409 se a chave ja é de outro, 400 se é invalida...
+      else setErro(err.message)
     } finally {
       setSalvando(false)
     }
@@ -59,7 +56,6 @@ export default function Chaves() {
       <div className="cartao-chave">
         <span className="quadrado-icone pequeno"><Icone nome="chave" /></span>
         <div className="texto-chave">
-          {/* tipoDaChave adivinha pelo formato se é e-mail, cpf, celular... */}
           <span className="tipo-chave">{tipoDaChave(conta.chave_pix)}</span>
           <span className="valor-chave">{conta.chave_pix}</span>
           {copiada && <span className="copiada">Chave copiada</span>}
@@ -83,11 +79,9 @@ export default function Chaves() {
         <form onSubmit={trocar} className="form-trocar">
           <div className="campo">
             <label htmlFor="nova-chave">Nova chave Pix</label>
-            {/* 140 é o msm limite do back */}
             <input id="nova-chave" placeholder="E-mail, CPF ou celular" maxLength={140}
               value={novaChave} onChange={(e) => setNovaChave(e.target.value)} required autoFocus />
           </div>
-          {/* troca na hora, pix pra chave antiga vira "chave nao encontrada" */}
           <p className="nota">A chave atual deixará de funcionar.</p>
           <button type="submit" className="botao-principal" disabled={salvando}>
             {salvando ? 'Trocando...' : 'Trocar chave'}

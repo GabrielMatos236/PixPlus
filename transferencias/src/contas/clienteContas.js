@@ -1,23 +1,13 @@
 import { config } from '../config.js'
 import { ErroHttp } from '../erros.js'
 
-// cliente http do contas, so esse arquivo sabe os caminhos /interno do contas
-// microsservico conversa com o outro por http e n pelo banco
-// contas n respondeu ou deu 5xx -> 503
-// contas disse "nao" com 404 ou 422 -> cada função decide
-// qualquer outra coisa é bug nosso -> 500
+const TEMPO_LIMITE_MS = 2000
 
-const TEMPO_LIMITE_MS = 2000 // espera no maximo 2s cada resposta
-
-// ate 3 tentativas qnd o contas n responde, esperando 200ms e dps 400ms -> backoff exponencial
-// repetir é seguro pq o contas n lança 2x o msm transferencia_id
-// pior caso da 3 x 2s + 0,6s
 const TENTATIVAS = 3
 const ESPERA_INICIAL_MS = 200
 
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// chamada com retry, so tenta de novo no 503 pq 404 e 422 sao resposta de vdd
 async function chamarContas(caminho, opcoes) {
   for (let tentativa = 1; ; tentativa++) {
     try {
@@ -37,15 +27,14 @@ async function chamarContasUmaVez(caminho, { method = 'GET', corpo } = {}) {
       method,
       headers: corpo ? { 'Content-Type': 'application/json' } : undefined,
       body: corpo ? JSON.stringify(corpo) : undefined,
-      signal: AbortSignal.timeout(TEMPO_LIMITE_MS), // passou de 2s cancela
+      signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
     })
   } catch {
-    // n conectou, dns falhou ou passou de 2s
     throw new ErroHttp(503, 'serviço de contas indisponível')
   }
 
   if (resposta.status >= 500) {
-    await resposta.body?.cancel() // joga o corpo fora pra liberar a conexao
+    await resposta.body?.cancel()
     throw new ErroHttp(503, 'serviço de contas indisponível')
   }
 
@@ -57,29 +46,24 @@ function respostaInesperada(caminho, status, dados) {
   return new Error(`Contas respondeu ${status} em ${caminho}: ${JSON.stringify(dados)}`)
 }
 
-// conta de quem ta mandando o pix, o usuario do token
 export async function buscarContaDoUsuario(usuarioId) {
   const caminho = `/interno/contas?usuario_id=${encodeURIComponent(usuarioId)}`
   const { status, dados } = await chamarContas(caminho)
 
-  if (status === 200) return dados // { id, usuario_id }
+  if (status === 200) return dados
   if (status === 404) throw new ErroHttp(422, 'você ainda não tem conta')
   throw respostaInesperada(caminho, status, dados)
 }
 
-// conta dona da chave de destino, o encodeURIComponent protege a url se tiver & ou ?
 export async function buscarContaPorChave(chave) {
   const caminho = `/interno/contas?chave=${encodeURIComponent(chave)}`
   const { status, dados } = await chamarContas(caminho)
 
-  if (status === 200) return dados // { id, usuario_id }
+  if (status === 200) return dados
   if (status === 404) throw new ErroHttp(404, 'chave pix não encontrada')
   throw respostaInesperada(caminho, status, dados)
 }
 
-// debito na origem e credito no destino, quem faz é o contas
-// se o contas recusar n joga erro, devolve o motivo pra gravar como falhou
-// se continuar fora do ar dps das 3 tentativas joga 503 e fica pendente pra rotina tentar dps
 export async function movimentar({ transferenciaId, contaOrigem, contaDestino, valor }) {
   const caminho = '/interno/movimentacoes'
   const { status, dados } = await chamarContas(caminho, {
@@ -92,8 +76,6 @@ export async function movimentar({ transferenciaId, contaOrigem, contaDestino, v
     },
   })
 
-  // 201 -> movimentou agora, 200 -> era repetição e o contas devolveu o original
-  // aceita os dois pra n depender do status exato
   if (status === 201 || status === 200) return { concluida: true }
   if (status === 422 || status === 404) return { concluida: false, motivo: dados?.erro ?? 'recusada por contas' }
   throw respostaInesperada(caminho, status, dados)

@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { chamar } from '../api'
 import Icone from './Icone'
 
-// primeira tela de quem n tem conta ou encerrou a anterior
-// criar a conta é so escolher a chave pix, o resto o back preenche
 export default function CriarChave({ onCriada, onSair }) {
   const [chave, setChave] = useState('')
   const [erro, setErro] = useState('')
@@ -11,12 +9,12 @@ export default function CriarChave({ onCriada, onSair }) {
 
   async function criar(e) {
     e.preventDefault()
-    if (criando) return // clique duplo, senao o segundo virava 409
+    if (criando) return
     setErro('')
     setCriando(true)
     try {
       const conta = await chamar('/contas', { metodo: 'POST', corpo: { chave_pix: chave } })
-      onCriada(conta) // avisa o Inicio q a conta existe agora
+      onCriada(conta)
     } catch (err) {
       if (err.status === 401) onSair()
       else setErro(err.message)

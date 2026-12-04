@@ -2,21 +2,15 @@ import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { ErroHttp } from '../erros.js'
 
-// o firebase-admin confere assinatura, validade e o id do projeto no token de login q vem do front usando as chaves publicas do google, sem segredo com a gente. daí nos testes é trocado por um falso
-
-// o firebase-admin devolve o msm codigo pra token ruim e pra google fora do ar, so a mensagem muda
-// sem isso o google caido virava "token invalido" e a pessoa ia achar q errou
 const FALHA_NA_REDE = /^Error (while making request|fetching public keys)/
 
 export function criarVerificadorFirebase(projectId) {
-  // sem projectId sempre responde 503 mas o resto do auth continua funcionando
   if (!projectId) {
     return async function firebaseNaoConfigurado() {
       throw new ErroHttp(503, 'login pelo firebase não configurado no servidor')
     }
   }
 
-  // um app do firebase-admin por projeto, reaproveita se o criarApp rodar de novo q nem nos testes
   const nomeApp = `pixplus-${projectId}`
   const app = getApps().find((a) => a.name === nomeApp) ?? initializeApp({ projectId }, nomeApp)
   const auth = getAuth(app)
@@ -38,10 +32,8 @@ export function criarVerificadorFirebase(projectId) {
 
     return {
       uid: token.uid,
-      email: token.email?.trim().toLowerCase(), // a tabela so aceita minusculo
-      nome: token.name, // vem no login com google, no e-mail e senha quase nunca
-      // true so dps q a pessoa clicou no link do e-mail
-      // ta dentro do token assinado entao o front n tem como mentir
+      email: token.email?.trim().toLowerCase(),
+      nome: token.name,
       emailVerificado: token.email_verified === true,
     }
   }

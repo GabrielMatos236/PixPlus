@@ -1,12 +1,7 @@
-// funcoes de formatar coisa pra tela -> dinheiro, data, chave...
-
-// o formatador é criado uma vez so pq criar toda hora é mais lento
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
-// o back manda tudo em centavos, so na hora de mostrar divide por 100
 export const reais = (centavos) => brl.format(centavos / 100)
 
-// "+ R$ 150,00" ou "− R$ 23,90", o menos é o "−" do design
 export const reaisComSinal = (centavos, entrada) => `${entrada ? '+' : '−'} ${reais(centavos)}`
 
 export const dataHora = (iso) =>
@@ -16,51 +11,36 @@ export const dataHora = (iso) =>
 
 export const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
-// "Hoje", "Ontem" ou "1 de nov", o ano so aparece se n for o atual
 export function diaRelativo(iso) {
   const d = new Date(iso)
   const hoje = new Date()
   const ontem = new Date()
-  ontem.setDate(hoje.getDate() - 1) // o setDate ja se vira na virada de mes
-  // compara so dia, mes e ano sem a hora
+  ontem.setDate(hoje.getDate() - 1)
   const mesmoDia = (a, b) => a.toDateString() === b.toDateString()
   if (mesmoDia(d, hoje)) return 'Hoje'
   if (mesmoDia(d, ontem)) return 'Ontem'
   const texto = d.toLocaleDateString('pt-BR', {
     day: 'numeric', month: 'short', ...(d.getFullYear() !== hoje.getFullYear() && { year: 'numeric' }),
   })
-  return texto.replace('.', '') // tira o ponto do "nov."
+  return texto.replace('.', '')
 }
 
-// "Pix recebido · 14:02" se foi hoje, "Pix enviado · ontem" nos outros dias
 export function quando(iso) {
   const dia = diaRelativo(iso)
   return dia === 'Hoje' ? hora(iso) : dia.toLowerCase()
 }
 
-// tipo "novembro de 2026"
 export const mesAno = (iso) => new Date(iso).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
 
-// --- lancamentos do extrato
-
-// o extrato traz tipo, transferencia_id e contraparte q é a chave da outra conta
-// debito é sempre pix enviado, credito com transferencia_id é pix recebido e sem é deposito
 export function descricao(l) {
   if (l.tipo === 'debito') return 'Pix enviado'
   return l.transferencia_id ? 'Pix recebido' : 'Depósito'
 }
 
-// quem aparece na linha, a chave da outra conta ou "Depósito"
-// pix sem contraparte so se o contas for a versao antiga
 export const nomeDoLancamento = (l) => l.contraparte ?? (l.transferencia_id ? 'Pix' : 'Depósito')
 
-// primeira letra maiuscula pro avatar, o ?. n deixa quebrar se vier null
 export const inicial = (texto) => (texto?.trim()?.[0] ?? '?').toUpperCase()
 
-// --- chaves pix
-
-// so pra mostrar o rotulo, o back aceita qualquer texto como chave
-// testa regex por regex e o primeiro q bater é o tipo
 export function tipoDaChave(chave) {
   if (/^[^@\s]+@[^@\s]+$/.test(chave)) return 'E-mail'
   if (/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/.test(chave)) return 'CPF'

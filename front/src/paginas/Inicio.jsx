@@ -8,7 +8,6 @@ import BarraNavegacao from '../componentes/BarraNavegacao'
 import Icone from '../componentes/Icone'
 import LinhaMovimento from '../componentes/LinhaMovimento'
 
-// bom dia, boa tarde ou boa noite pela hora do aparelho
 function saudacao() {
   const h = new Date().getHours()
   if (h < 12) return 'Bom dia'
@@ -16,16 +15,13 @@ function saudacao() {
   return 'Boa noite'
 }
 
-// olhinho do saldo, lembra a escolha nesse navegador
-// se bloquear o armazenamento cai no catch e mostra o saldo
 function lerMostrar() {
   try { return localStorage.getItem('mostrarSaldo') !== 'nao' } catch { return true }
 }
 function gravarMostrar(mostrar) {
-  try { localStorage.setItem('mostrarSaldo', mostrar ? 'sim' : 'nao') } catch { /* sem armazenamento */ }
+  try { localStorage.setItem('mostrarSaldo', mostrar ? 'sim' : 'nao') } catch {}
 }
 
-// os botoes de atalho numa lista pro map la embaixo
 const ATALHOS = [
   { para: '/pix', icone: 'enviar', rotulo: 'Pagar' },
   { para: '/receber', icone: 'receber', rotulo: 'Receber' },
@@ -39,14 +35,11 @@ export default function Inicio() {
   const [hoje, setHoje] = useState(null)
   const [lancamentos, setLancamentos] = useState([])
   const [naoLidas, setNaoLidas] = useState(0)
-  const [aviso, setAviso] = useState(null) // aviso novo q acabou de chegar
-  const [mostrar, setMostrar] = useState(lerMostrar) // passa a funcao pra so ler o localStorage uma vez
+  const [aviso, setAviso] = useState(null)
+  const [mostrar, setMostrar] = useState(lerMostrar)
   const [erro, setErro] = useState('')
-  const avisosVistos = useRef(null) // ids ja vistos, null é q n carregou ainda
+  const avisosVistos = useRef(null)
 
-  // saldo, extrato e resumo separados, se um falhar os outros aparecem
-  // por isso allSettled e n Promise.all q falha tudo
-  // o resumo é so o "+ R$ X hoje" entao erro nele nem aparece
   const carregarConta = useCallback(async (c) => {
     const [s, e, r] = await Promise.allSettled([
       chamar(`/contas/${c.id}/saldo`),
@@ -61,15 +54,11 @@ export default function Inicio() {
     setErro(falha ? falha.reason.message : '')
   }, [sair])
 
-  // o aviso chega uns segundos dps do pix por causa da outbox e do worker
-  // entao confere a cada 10s, aviso novo aparece no topo e atualiza o saldo
-  // com o notificacoes fora a tela continua, so fica sem aviso
   const conferirAvisos = useCallback(async (c) => {
     try {
       const { notificacoes } = await chamar('/notificacoes?limite=20')
       setNaoLidas(notificacoes.filter((n) => !n.lida).length)
       const vistos = avisosVistos.current
-      // na primeira carga nada é novo senao td aviso antigo pulava na tela
       const novos = vistos ? notificacoes.filter((n) => !n.lida && !vistos.has(n.id)) : []
       avisosVistos.current = new Set(notificacoes.map((n) => n.id))
       if (novos.length > 0) {
@@ -88,10 +77,9 @@ export default function Inicio() {
     }
     primeiraCarga()
     const timer = setInterval(() => conferirAvisos(conta), 10000)
-    return () => clearInterval(timer) // para o polling qnd sai da tela
+    return () => clearInterval(timer)
   }, [conta, carregarConta, conferirAvisos])
 
-  // o aviso some sozinho em 6s
   useEffect(() => {
     if (!aviso) return
     const timer = setTimeout(() => setAviso(null), 6000)
@@ -100,7 +88,6 @@ export default function Inicio() {
 
   if (carregando) return <p className="carregando">Carregando...</p>
   if (erroSessao) return <p role="alert">{erroSessao}</p>
-  // sem conta cai direto no criar chave pix
   if (semConta) return <CriarChave onCriada={contaCriada} onSair={sair} />
 
   const primeiroNome = usuario?.nome?.split(' ')[0] ?? ''
@@ -140,7 +127,6 @@ export default function Inicio() {
             <Icone nome={mostrar ? 'olho' : 'olhoFechado'} tamanho={22} />
           </button>
         </div>
-        {/* null é carregando ou erro, daí mostra o traço */}
         <div className="valor-saldo">{saldo === null ? 'R$ —' : mostrar ? reais(saldo) : 'R$ ••••••'}</div>
         <div className="linha rodape-cartao">
           <span className="chave-cartao">Chave {conta.chave_pix}</span>

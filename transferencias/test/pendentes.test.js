@@ -1,17 +1,14 @@
-// testes da rotina q termina os pix pendentes, qnd o contas caiu no meio
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { criarContasFalso } from './contasFalso.js'
 
-// trava de segurança, os testes apagam dados entao so rodam num banco q termina com _test
 const nomeBanco = new URL(process.env.DATABASE_URL ?? 'postgres://x/sem-banco').pathname.slice(1)
 if (!nomeBanco.endsWith('_test')) {
   console.error(`[testes] recusei rodar no banco "${nomeBanco}". Use um banco terminado em _test.`)
   process.exit(1)
 }
 
-// o contas falso sobe primeiro pq o config.js le o CONTAS_URL na hora do import
 const contas = await criarContasFalso()
 process.env.CONTAS_URL = contas.url
 
@@ -21,7 +18,6 @@ const { reprocessarPendentes } = await import('../src/pendentes/rotina.js')
 let maria
 let joao
 
-// grava uma pendente "parada" faz um tempo, direto no INSERT pq o trigger so mexe nos UPDATEs
 async function pendente({ valor = 100, idadeSegundos = 120 } = {}) {
   const { rows: [t] } = await pool.query(
     `INSERT INTO transferencia
@@ -76,7 +72,6 @@ test('pendente parada há mais de 1 minuto: a rotina conclui e grava o evento do
 
 test('Contas já tinha movido o dinheiro: a rotina só conclui, sem debitar de novo', async () => {
   const t = await pendente({ valor: 2500 })
-  // o POST original moveu o dinheiro mas caiu antes de gravar concluida
   contas.marcarComoMovida(t.id)
   maria.saldo = 7500
   joao.saldo = 2500
@@ -85,9 +80,9 @@ test('Contas já tinha movido o dinheiro: a rotina só conclui, sem debitar de n
 
   assert.equal(resumo.concluidas, 1)
   assert.equal((await buscar(t.id)).status, 'concluida')
-  assert.equal(maria.saldo, 7500) // continua debitado uma vez só
+  assert.equal(maria.saldo, 7500)
   assert.equal(joao.saldo, 2500)
-  assert.equal((await eventos()).length, 1) // e o aviso q antes nunca saia agora sai
+  assert.equal((await eventos()).length, 1)
 })
 
 test('pendente recente (menos de 1 minuto) não é mexida: o POST pode ainda estar rodando', async () => {
@@ -120,7 +115,6 @@ test('Contas ainda fora do ar: continua pendente e só volta daqui a 1 minuto', 
   assert.equal(resumo.continuamPendentes, 1)
   assert.equal((await buscar(t.id)).status, 'pendente')
 
-  // rodando de novo logo em seguida n pega pq acabou de ser reservada
   contas.estado.movimentacaoForaDoAr = false
   const deNovo = await reprocessarPendentes()
   assert.equal(deNovo.reservadas, 0)
@@ -128,13 +122,13 @@ test('Contas ainda fora do ar: continua pendente e só volta daqui a 1 minuto', 
 
 test('duas réplicas rodando ao mesmo tempo: cada transferência é processada uma vez só', async () => {
   for (let i = 0; i < 20; i++) await pendente({ valor: 100 })
-  contas.estado.atrasoMs = 20 // as duas rodadas se cruzam
+  contas.estado.atrasoMs = 20
 
   const [a, b] = await Promise.all([reprocessarPendentes(), reprocessarPendentes()])
 
   assert.equal(a.reservadas + b.reservadas, 20)
   assert.equal(a.concluidas + b.concluidas, 20)
-  assert.equal(contas.movimentacoes.length, 20) // nenhuma chamada repetida
+  assert.equal(contas.movimentacoes.length, 20)
   assert.equal(maria.saldo, 8000)
   assert.equal((await eventos()).length, 20)
 })

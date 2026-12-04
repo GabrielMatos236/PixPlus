@@ -1,5 +1,3 @@
-// teste de idempotencia com k6, manda o MSM pix 3 vezes com a msm Idempotency-Key
-// no fim o extrato tem q ter so 1 debito e 1 credito
 import http from 'k6/http'
 import { check, fail } from 'k6'
 import { gerarUuid } from './uuid.js'
@@ -21,10 +19,8 @@ if (
 }
 
 const valor = 100
-// 201 no primeiro e a repetição pode voltar 201 de novo, msm resposta do original
 const statusEsperados = http.expectedStatuses(200, 201)
 
-// aqui n é carga, é 1 vu e 1 iteração, o q importa é a repetição
 export const options = {
   vus: 1,
   iterations: 1,
@@ -35,7 +31,6 @@ export const options = {
   },
 }
 
-// le o json da resposta sem quebrar o teste se vier algo q n é json
 function lerJson(resposta) {
   try {
     return resposta.json()
@@ -59,7 +54,6 @@ function consultar(caminho, token) {
   return corpo
 }
 
-// faz login nas duas contas e guarda o saldo inicial pra comparar no fim
 export function setup() {
   const usuarios = dados.usuarios.map((usuario) => {
     const resposta = http.post(
@@ -110,10 +104,9 @@ export function setup() {
 
 export default function (dadosTeste) {
   const [origem, destino] = dadosTeste.usuarios
-  const chave = gerarUuid() // uma chave so, usada nos 3 envios
+  const chave = gerarUuid()
   let transferenciaId = null
 
-  // manda 3 vezes, as 3 tem q devolver a msm transferencia
   for (let envio = 1; envio <= 3; envio++) {
     const resposta = http.post(
       `${baseUrl}/transferencias`,

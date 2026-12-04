@@ -1,6 +1,3 @@
-// teste de escala com k6, muitos pix entre 10000 contas com 1, 2 ou 4 replicas
-// a ideia é comparar o desempenho subindo replicas com docker compose --scale
-// os parametros vem por variavel de ambiente
 import http from 'k6/http'
 import { check, sleep } from 'k6'
 import { SharedArray } from 'k6/data'
@@ -40,7 +37,6 @@ if (![1, 2, 4].includes(replicas)) {
   throw new Error('REPLICAS deve ser 1, 2 ou 4')
 }
 
-// SharedArray carrega o arquivo uma vez so pra todos os vus, senao cada um ia ter sua copia de 10000 usuarios
 const usuarios = new SharedArray('usuarios-escala', () => {
   const dados = JSON.parse(open(`./${__ENV.ARQUIVO_USUARIOS}`))
 
@@ -49,7 +45,6 @@ const usuarios = new SharedArray('usuarios-escala', () => {
   }
 
   const contas = new Set()
-  // o token do seed tem q durar ate o fim senao da 401 no meio
   const validadeMinima = Date.now() / 1000 + duracaoSegundos + 90
 
   return dados.usuarios.map((usuario) => {
@@ -103,7 +98,7 @@ export const options = {
       gracefulStop: '30s',
     },
   },
-  tags: { replicas: String(replicas) }, // marca o numero de replicas pra comparar dps
+  tags: { replicas: String(replicas) },
   thresholds: {
     checks: ['rate==1'],
     'http_req_failed{operacao:pix_escala}': ['rate==0'],
@@ -111,7 +106,6 @@ export const options = {
   },
 }
 
-// le o json da resposta sem quebrar o teste se vier algo q n é json
 function lerJson(resposta) {
   try {
     return resposta.json()
@@ -120,7 +114,6 @@ function lerJson(resposta) {
   }
 }
 
-// antes testa a primeira e a ultima conta so pra ver se o arquivo e os tokens tao ok
 export function setup() {
   for (const indice of [0, usuarios.length - 1]) {
     const usuario = usuarios[indice]
@@ -151,11 +144,9 @@ export function setup() {
   }
 }
 
-// aqui so 201, as contas tem saldo de sobra
 const statusEsperado = http.expectedStatuses(201)
 
 export default function () {
-  // origem e destino sorteados e o destino nunca é igual a origem
   const indiceOrigem = Math.floor(Math.random() * usuarios.length)
 
   let indiceDestino = Math.floor(

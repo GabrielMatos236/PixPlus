@@ -1,5 +1,3 @@
-// roda dentro do container do contas, o coletar-saldos.ps1 manda pelo stdin
-// chama o /interno/verificacao e imprime em json
 const baseUrl = (process.env.CONTAS_URL || 'http://contas:3000')
   .replace(/\/+$/, '')
 
@@ -15,7 +13,6 @@ if (!resposta.ok) {
 
 const dados = await resposta.json()
 
-// confere o formato da resposta antes de confiar nela
 if (
   !Number.isSafeInteger(dados.soma_total) ||
   !Array.isArray(dados.contas_negativas)

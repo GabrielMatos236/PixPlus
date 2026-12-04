@@ -16,17 +16,14 @@ from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.lib import colors
 
 
-# pasta desse script pra funcionar de qualquer lugar
 RAIZ = Path(__file__).resolve().parent
 RESULTADOS = RAIZ / 'resultados-escala'
 
 
-# o utf-8-sig ignora o BOM q o powershell poe no comeco
 def ler_json(caminho):
     return json.loads(caminho.read_text(encoding='utf-8-sig'))
 
 
-# le os 3 resumos do k6, 1, 2 e 4 replicas, e tira as metricas q importam
 def carregar():
     linhas = []
     for replicas in (1, 2, 4):
@@ -69,12 +66,10 @@ def carregar():
     return linhas
 
 
-# numero no jeito brasileiro com virgula
 def numero(valor, casas=2):
     return f'{valor:.{casas}f}'.replace('.', ',')
 
 
-# desenha o grafico de barras com o reportlab em png e svg
 def grafico(linhas):
     desenho = Drawing(1100, 590)
     desenho.add(Rect(0, 0, 1100, 590, fillColor=colors.white, strokeColor=None))
@@ -144,7 +139,6 @@ def grafico(linhas):
             pagina.close()
 
 
-# escreve o resultados-escala.md com a tabela e as conclusoes
 def relatorio(linhas):
     caminho_auditoria = RESULTADOS / 'auditoria-lancamentos.json'
     if caminho_auditoria.exists():
@@ -223,7 +217,6 @@ As três execuções tiveram zero verificações reprovadas, recusas por saldo i
     (RAIZ / 'resultados-escala.md').write_text(texto, encoding='utf-8')
 
 
-# gera td -> csv, grafico e relatorio
 def main():
     linhas = carregar()
     with (RESULTADOS / 'resumo.csv').open('w', encoding='utf-8', newline='') as arquivo:

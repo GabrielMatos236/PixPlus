@@ -1,4 +1,3 @@
-// testes das rotas /interno q so o transferencias usa, sem token
 import { test, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
@@ -20,8 +19,6 @@ beforeEach(async () => {
 after(async () => {
   await pool.end()
 })
-
-// --- get /interno/contas
 
 test('?chave= acha a conta de destino, sem token', async () => {
   const resposta = await request(app).get('/interno/contas?chave=maria@pix')
@@ -73,8 +70,6 @@ test('usuario_id que não é UUID devolve 400', async () => {
   assert.equal(resposta.status, 400)
   assert.deepEqual(resposta.body.detalhes, [{ campo: 'usuario_id', mensagem: 'usuario_id deve ser um UUID' }])
 })
-
-// --- get /interno/verificacao
 
 test('verificação soma os saldos e lista as contas negativas', async () => {
   const joao = novoUsuario()

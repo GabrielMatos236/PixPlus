@@ -1,6 +1,3 @@
-// teste de carga do pix com k6, 500 vus mandando pix entre 20 contas por 30s
-// é o q mais força a concorrencia, mto pix saindo da msm conta junto
-// no fim a soma dos saldos tem q ser igual e nenhuma conta negativa
 import http from 'k6/http'
 import { check, sleep } from 'k6'
 import exec from 'k6/execution'
@@ -20,7 +17,6 @@ if (dados.usuarios.length !== 20) {
   throw new Error('O cenário exige exatamente 20 usuários')
 }
 
-// confere se as 20 contas sao diferentes msm senao o resultado ia ser errado
 const contasDistintas = new Set(
   dados.usuarios.map((usuario) => usuario.conta_id),
 )
@@ -33,7 +29,6 @@ const concluidos = new Counter('pix_concluidos')
 const recusados = new Counter('pix_saldo_insuficiente')
 const inesperados = new Counter('pix_respostas_inesperadas')
 const tempoPix = new Trend('tempo_pix', true)
-// 201 concluido e 422 saldo insuficiente sao normais aqui, o k6 n conta como falha
 const statusEsperados = http.expectedStatuses(201, 422)
 
 export const options = {
@@ -53,7 +48,6 @@ export const options = {
   },
 }
 
-// le o json da resposta sem quebrar o teste se vier algo q n é json
 function lerJson(resposta) {
   try {
     return resposta.json()
@@ -62,7 +56,6 @@ function lerJson(resposta) {
   }
 }
 
-// faz login uma vez so antes, daí o teste mede so o pix
 export function setup() {
   const usuarios = []
 
@@ -104,7 +97,6 @@ export default function (dadosTeste) {
   const usuarios = dadosTeste.usuarios
   const indiceOrigem = (exec.vu.idInTest - 1) % usuarios.length
 
-  // sorteia um destino diferente da origem, sorteia entre n-1 e pula o da origem
   let indiceDestino = Math.floor(
     Math.random() * (usuarios.length - 1),
   )
@@ -115,7 +107,7 @@ export default function (dadosTeste) {
 
   const origem = usuarios[indiceOrigem]
   const destino = usuarios[indiceDestino]
-  const valor = Math.floor(Math.random() * 10000) + 1 // de 1 centavo ate R$ 100
+  const valor = Math.floor(Math.random() * 10000) + 1
 
   const resposta = http.post(
     `${baseUrl}/transferencias`,
@@ -127,7 +119,6 @@ export default function (dadosTeste) {
       headers: {
         Authorization: `Bearer ${origem.token}`,
         'Content-Type': 'application/json',
-        // obrigatoria, cada iteração é um pix novo entao chave nova
         'Idempotency-Key': gerarUuid(),
       },
       tags: { operacao: 'pix', name: 'POST /transferencias' },
@@ -151,7 +142,6 @@ export default function (dadosTeste) {
     resposta.status === 422 &&
     corpo?.erro === 'saldo insuficiente'
 
-  // conta qnts concluiram, qnts foram recusados e qnts deram algo estranho
   concluidos.add(concluido ? 1 : 0)
   recusados.add(saldoInsuficiente ? 1 : 0)
   inesperados.add(!concluido && !saldoInsuficiente ? 1 : 0)

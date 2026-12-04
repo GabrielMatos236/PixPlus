@@ -1,15 +1,8 @@
 import { pool } from '../db.js'
 import { ErroHttp } from '../erros.js'
 
-// todo sql do contas fica aqui e as rotas so chamam essas funcoes
-
-// o postgres da erro com id q n é uuid e isso virava 500
-// conferindo antes o "GET /contas/abc" so vira 404 igual conta q n existe
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// --- conta
-
-// so precisa do usuario e da chave, o id e o criada_em o banco gera sozinho
 export async function criarConta(usuarioId, chavePix, saldoInicial = 0){
   const client = await pool.connect()
   try {
@@ -30,7 +23,6 @@ export async function criarConta(usuarioId, chavePix, saldoInicial = 0){
     await client.query('COMMIT')
     return conta
   } catch (erro) {
-    // erro UNIQUE responde 409 caso a chave ja exista, o resto 500
     await client.query('ROLLBACK')
     throw erro
   } finally {
@@ -47,7 +39,6 @@ export async function buscarContaPorId(id) {
   return rows[0] ?? null
 }
 
-// cada usuario tem no maximo uma conta ativa por causa do UNIQUE, encerrada n conta
 export async function buscarContaPorUsuario(usuarioId) {
   const { rows } = await pool.query(
     `SELECT id, usuario_id, chave_pix, criada_em, encerrada_em FROM conta
@@ -57,7 +48,6 @@ export async function buscarContaPorUsuario(usuarioId) {
   return rows[0] ?? null
 }
 
-// pras rotas internas, devolve so oq o outro servico precisa -> id e dono
 export async function buscarContaInterna({ chave, usuarioId }) {
   const { rows } = chave !== undefined
     ? await pool.query(`SELECT id, usuario_id FROM conta WHERE chave_pix = $1 AND encerrada_em IS NULL`, [chave])
@@ -65,13 +55,7 @@ export async function buscarContaInterna({ chave, usuarioId }) {
   return rows[0] ?? null
 }
 
-// --- lançamentos
-
-// deposito. confere encerrada_em e insere na MSM transação com a conta travada em FOR KEY SHARE
-// senao um deposito q chegasse junto com o DELETE entrava numa conta ja encerrada e o dinheiro ficava preso
-// o FOR KEY SHARE briga com o FOR UPDATE do encerramento, daí um espera o outro
 export async function depositar(contaId, valor) {
-  // pega UMA conexao do pool pq transação tem q ser td na msm conexao
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
@@ -91,18 +75,13 @@ export async function depositar(contaId, valor) {
     await client.query('COMMIT')
     return lancamento
   } catch (erro) {
-    await client.query('ROLLBACK') // deu erro no meio desfaz td
+    await client.query('ROLLBACK')
     throw erro
   } finally {
-    client.release() // devolve a conexao pro pool senao fica presa pra sempre
+    client.release()
   }
 }
 
-// --- saldo
-
-// o saldo n é coluna, é a soma dos creditos menos a dos debitos
-// assim nunca tem saldo guardado diferente do historico, o extrato é a fonte da verdade
-// o COALESCE troca null por 0 qnd n tem lancamento
 export async function calcularSaldo(contaId) {
   const { rows } = await pool.query(
     `SELECT
@@ -114,20 +93,13 @@ export async function calcularSaldo(contaId) {
      WHERE conta_id = $1`,
     [contaId],
   )
-  return parseInt(rows[0].saldo, 10) // o pg devolve SUM como texto pq pode ser numero gigante, por isso o parseInt
+  return parseInt(rows[0].saldo, 10)
 }
 
-// --- extrato
-
-// tipo -> 'credito', 'debito' ou undefined q é todos
-// contraparte é a chave pix ATUAL da outra conta do pix, null no deposito
-// ela sai do lancamento "irmao", msm transferencia_id e tipo contrario, q ta no nosso banco
-// entao n precisa perguntar pro transferencias. o UNIQUE (transferencia_id, tipo) garante so um irmao
 export async function listarExtrato(contaId, pagina, limite, tipo) {
-  const offset = (pagina - 1) * limite // pagina 1 pula 0, pagina 2 pula 20...
+  const offset = (pagina - 1) * limite
   const filtroTipo = tipo ?? null
 
-  // a lista da pagina e o total pra saber qnts paginas tem vao em paralelo
   const [{ rows: lancamentos }, { rows: totais }] = await Promise.all([
     pool.query(
       `SELECT l.id, l.tipo, l.valor, l.transferencia_id, l.criado_em,
@@ -138,7 +110,7 @@ export async function listarExtrato(contaId, pagina, limite, tipo) {
        LEFT JOIN conta outra ON outra.id = irmao.conta_id
        WHERE l.conta_id = $1
          AND ($4::tipo_lancamento IS NULL OR l.tipo = $4::tipo_lancamento)
-       ORDER BY l.criado_em DESC, l.id DESC -- o id desempata qnd é o msm instante
+       ORDER BY l.criado_em DESC, l.id DESC
        LIMIT $2 OFFSET $3`,
       [contaId, limite, offset, filtroTipo],
     ),
@@ -158,16 +130,10 @@ export async function listarExtrato(contaId, pagina, limite, tipo) {
   }
 }
 
-// --- resumo da tela inicial e do extrato
-
-// soma entradas e saidas de hoje e dos ultimos 6 meses, mes vazio aparece com zero
-// tudo no fuso de brasilia, senao um pix as 22h do dia 30 caia no dia 31 do UTC
 const FUSO = 'America/Sao_Paulo'
 
 export async function resumo(contaId) {
   const [{ rows: meses }, { rows: [hoje] }] = await Promise.all([
-    // o generate_series cria uma linha por mes e o LEFT JOIN faz mes vazio aparecer com zero
-    // o FILTER soma so credito ou so debito
     pool.query(
       `WITH meses AS (
          SELECT generate_series(
@@ -209,10 +175,6 @@ export async function resumo(contaId) {
   }
 }
 
-// --- verificação, rota interna dos testes de carga
-
-// soma o saldo de todas as contas e lista as negativas
-// no teste de carga a soma tem q bater com os depositos, senao alguem perdeu ou ganhou dinheiro
 export async function verificacao() {
   const { rows } = await pool.query(`
     SELECT
@@ -235,19 +197,11 @@ export async function verificacao() {
   return { soma_total: somaTotal, contas_negativas: contasNegativas }
 }
 
-// --- movimentação -> débito + crédito juntos
-// a conta de ORIGEM fica travada com FOR NO KEY UPDATE ate o COMMIT
-// daí dois pix da msm conta n leem o msm saldo, o segundo espera e ja ve o debito do primeiro
-// a versao sem lock deixava a conta negativa, race condition, e ta na tag v0-ingenua
-// idempotencia -> se o transferencia_id ja ta em lancamento o pix ja foi, so devolve o saldo
-// e o UNIQUE (transferencia_id, tipo) da migration 1793900000004 segura no final
-// tudo no MSM cliente do pool.connect, com pool.query cada comando podia cair numa conexao e o BEGIN/COMMIT n valia nada
 export async function executarMovimentacao(transferenciaId, contaOrigem, contaDestino, valor) {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
 
-    // busca as duas contas numa query so pra ver se existem
     const { rows: contas } = await client.query(
       'SELECT id FROM conta WHERE id = ANY($1::uuid[])',
       [[contaOrigem, contaDestino]],
@@ -256,19 +210,11 @@ export async function executarMovimentacao(transferenciaId, contaOrigem, contaDe
     if (!existe(contaOrigem)) throw new ErroHttp(404, 'conta de origem não encontrada')
     if (!existe(contaDestino)) throw new ErroHttp(404, 'conta de destino não encontrada')
 
-    // trava a ORIGEM ate o COMMIT, outro pix da msm conta espera aqui
-    // FOR NO KEY UPDATE e n FOR UPDATE pq a FK do INSERT pega FOR KEY SHARE no destino
-    // e com FOR UPDATE o pix cruzado, A pra B e B pra A junto, dava deadlock
-    // no READ COMMITTED o SUM la embaixo ja enxerga oq foi commitado enquanto esperava
     const { rows: [origem] } = await client.query(
       'SELECT encerrada_em FROM conta WHERE id = $1 FOR NO KEY UPDATE',
       [contaOrigem],
     )
 
-    // --- idempotencia, se ja processou devolve o resultado
-    // fica DPS do lock pq se o transferencias tentar de novo dps de um timeout
-    // a segunda chamada espera aqui e ja ve oq a primeira gravou
-    // antes do lock as duas olhavam juntas, n achavam nada e as duas debitavam
     const { rows: jaExiste } = await client.query(
       `SELECT 1 FROM lancamento WHERE transferencia_id = $1 LIMIT 1`,
       [transferenciaId],
@@ -284,10 +230,6 @@ export async function executarMovimentacao(transferenciaId, contaOrigem, contaDe
       return { transferencia_id: transferenciaId, saldo_origem: parseInt(saldo, 10) }
     }
 
-    // conta encerrada n manda nem recebe pix, a origem ja ta travada ali em cima
-    // o destino leva FOR KEY SHARE, espera um DELETE q estiver rodando e le encerrada_em de novo
-    // fica dps da idempotencia pra um pix repetido devolver o resultado original msm com a conta encerrada
-    // e FOR KEY SHARE n briga com o FOR NO KEY UPDATE, entao sem deadlock no pix cruzado
     const { rows: [destino] } = await client.query(
       'SELECT encerrada_em FROM conta WHERE id = $1 FOR KEY SHARE',
       [contaDestino],
@@ -303,10 +245,8 @@ export async function executarMovimentacao(transferenciaId, contaOrigem, contaDe
     )
     const saldoAtual = parseInt(saldo, 10)
 
-    // 422 -> o pedido ta certinho mas a regra de negocio n deixa
     if (saldoAtual < valor) throw new ErroHttp(422, 'saldo insuficiente')
 
-    // debito e credito num INSERT so, ou entram os dois ou nenhum, atomicidade
     await client.query(
       `INSERT INTO lancamento (conta_id, tipo, valor, transferencia_id)
        VALUES ($1, 'debito', $3, $4), ($2, 'credito', $3, $4)`,
@@ -316,7 +256,6 @@ export async function executarMovimentacao(transferenciaId, contaOrigem, contaDe
     await client.query('COMMIT')
     return { transferencia_id: transferenciaId, saldo_origem: saldoAtual - valor }
   } catch (erro) {
-    // qualquer erro desfaz td e solta os locks
     await client.query('ROLLBACK')
     throw erro
   } finally {
@@ -324,7 +263,6 @@ export async function executarMovimentacao(transferenciaId, contaOrigem, contaDe
   }
 }
 
-// troca a chave, se ja for de outra conta o UNIQUE estoura e a rota vira 409
 export async function atualizarChavePix(contaId, novaChave) {
   const { rows } = await pool.query(
     `UPDATE conta SET chave_pix = $1 WHERE id = $2
@@ -334,9 +272,6 @@ export async function atualizarChavePix(contaId, novaChave) {
   return rows[0]
 }
 
-// encerramento. FOR UPDATE na conta e so DPS confere o saldo
-// ele briga com o FOR KEY SHARE de deposito e pix, quem ja tava gravando termina antes e quem chega dps ve encerrada
-// n apaga a conta so preenche encerrada_em, soft delete, e o historico fica
 export async function encerrarConta(contaId) {
   const client = await pool.connect()
   try {
